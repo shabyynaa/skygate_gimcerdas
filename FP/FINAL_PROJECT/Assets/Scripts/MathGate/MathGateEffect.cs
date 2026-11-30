@@ -21,7 +21,11 @@ namespace SkyGate.MathGate
         DivideATK,
         ModifySpeedPct,
         ModifyCooldownPct,
-        ModifyDEF
+        ModifyDEF,
+
+        // Visual Multiplier Sky Spirits
+        AddSpirits,
+        MultiplySpirits
     }
 
     [Serializable]
@@ -76,6 +80,12 @@ namespace SkyGate.MathGate
 
                 case MathGateEffectType.ModifyDEF:
                     return $"{sign}{Mathf.RoundToInt(value)}% DEF";
+
+                case MathGateEffectType.AddSpirits:
+                    return $"{sign}{Mathf.RoundToInt(value)} SPIRITS";
+
+                case MathGateEffectType.MultiplySpirits:
+                    return $"x{Mathf.RoundToInt(value)} SPIRITS";
 
                 default:
                     return "";

@@ -81,21 +81,22 @@ namespace SkyGate.MathGate
             if (titleText != null)
             {
                 string lockPrefix = isUnlocked ? "" : "[LOCKED] ";
-                titleText.text = lockPrefix + (string.IsNullOrEmpty(optionData.gateTitle)
-                    ? (optionData.isHighRisk ? "GATE B (RISK)" : "GATE A (SAFE)")
-                    : optionData.gateTitle);
+                string cleanTitle = string.IsNullOrEmpty(optionData.gateTitle) ? "SKY PORTAL" : optionData.gateTitle;
+                titleText.text = lockPrefix + cleanTitle;
             }
 
             if (positiveText != null)
             {
                 positiveText.text = optionData.positiveModifier.GetFormattedLabel();
-                positiveText.color = new Color(0.34f, 0.80f, 0.41f, 1f); // Emerald Green #57CC68
+                positiveText.color = new Color(0.95f, 0.99f, 1.0f, 1f); // Crisp ivory-white (neutral, no Safe/Risk hint)
             }
 
             if (negativeText != null)
             {
-                negativeText.text = optionData.negativeModifier.GetFormattedLabel();
-                negativeText.color = new Color(0.90f, 0.22f, 0.27f, 1f); // Crimson Red #E63946
+                string secondLabel = optionData.negativeModifier.GetFormattedLabel();
+                negativeText.text = secondLabel;
+                // Neutral soft gold-cream so gate never labels itself "Safe" or "Risk"
+                negativeText.color = new Color(1.0f, 0.91f, 0.68f, 1f);
             }
 
             if (lockedBarrierVisual != null)
@@ -103,11 +104,13 @@ namespace SkyGate.MathGate
                 lockedBarrierVisual.SetActive(!isUnlocked);
             }
 
+            // Neutral ethereal garden portal tint (based on portal title slot, NOT isHighRisk!)
+            bool isSecondPortal = !string.IsNullOrEmpty(optionData.gateTitle) && optionData.gateTitle.Contains("II");
             Color tint = !isUnlocked
-                ? new Color(0.45f, 0.50f, 0.55f, 0.45f)
-                : (optionData.isHighRisk
-                    ? new Color(0.95f, 0.65f, 0.15f, 0.72f)  // Gold/Amber for High-Risk
-                    : new Color(0.28f, 0.79f, 0.89f, 0.72f)); // Cyan for Safe
+                ? new Color(0.55f, 0.62f, 0.68f, 0.42f)
+                : (isSecondPortal
+                    ? new Color(0.98f, 0.72f, 0.46f, 0.70f)  // Warm Sunlit Peach-Gold
+                    : new Color(0.36f, 0.88f, 0.86f, 0.70f)); // Luminous Sky Aqua
             SetPortalTint(tint);
         }
 
@@ -115,6 +118,9 @@ namespace SkyGate.MathGate
 
         private void SetPortalTint(Color c)
         {
+            if (propBlock == null)
+                propBlock = new MaterialPropertyBlock();
+
             if (portalRenderer != null)
             {
                 portalRenderer.GetPropertyBlock(propBlock);

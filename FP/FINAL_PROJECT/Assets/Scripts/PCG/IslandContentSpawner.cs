@@ -29,10 +29,12 @@ namespace SkyGate.PCG
             IslandNode island,
             PCGConfigSO config,
             System.Random rng,
-            DifficultyContext ddaContext)
+            DifficultyContext ddaContext,
+            bool spawnStaticLayoutProps = true)
         {
             if (island == null || config == null) return;
 
+            Transform dynamicParent = island.GetOrCreateDynamicContentRoot();
             Vector3 center = island.transform.position;
             Vector3 entrancePos = island.EntranceSpawnPoint != null
                 ? island.EntranceSpawnPoint.position
@@ -42,35 +44,50 @@ namespace SkyGate.PCG
             List<Vector3> placedObjectives = new List<Vector3>();
             List<Vector3> placedEnemies = new List<Vector3>();
 
-            // 1. Place Stun Pillars (2-3 per island, 3 in Colossus Arena & Boss Sanctum)
-            int pillarCount = (island.EncounterType == IslandEncounterType.ColossusArena || island.EncounterType == IslandEncounterType.BossSanctum)
-                ? 3
-                : rng.Next(2, 4);
-
-            for (int i = 0; i < pillarCount; i++)
+            // Account for static scene-placed pillars/barriers so dynamic spawns never overlap user layout
+            foreach (Transform t in island.GetComponentsInChildren<Transform>(true))
             {
-                if (config.stunPillarPrefab == null) break;
-                Vector3 pos = FindValidPosition(
-                    rng,
-                    center,
-                    island.ArenaSize,
-                    entrancePos,
-                    config.safeZoneRadius * 0.75f,
-                    config.pillarMinSpacing,
-                    placedPillars,
-                    config.maxAttemptsPerObject,
-                    i
-                );
-                placedPillars.Add(pos);
-                GameObject pillar = Instantiate(config.stunPillarPrefab, pos, Quaternion.Euler(0f, rng.Next(0, 4) * 90f, 0f), island.transform);
-                pillar.tag = "StunPillar";
+                if (t != null && t.CompareTag("StunPillar"))
+                    placedPillars.Add(t.position);
             }
 
-            // 2. Place Encounter-Specific Tactical Objectives
+            // 1. Place Stun Pillars only when generating layout from scratch (or if Colossus has zero cover in scene)
+            if (spawnStaticLayoutProps || (island.EncounterType == IslandEncounterType.ColossusArena && placedPillars.Count == 0))
+            {
+                int pillarCount = spawnStaticLayoutProps
+                    ? ((island.EncounterType == IslandEncounterType.ColossusArena || island.EncounterType == IslandEncounterType.BossSanctum) ? 3 : rng.Next(2, 4))
+                    : 2;
+                Transform pillarParent = spawnStaticLayoutProps ? island.transform : dynamicParent;
+
+                for (int i = 0; i < pillarCount; i++)
+                {
+                    if (config.stunPillarPrefab == null) break;
+                    Vector3 pos = FindValidPosition(
+                        rng,
+                        center,
+                        island.ArenaSize,
+                        entrancePos,
+                        config.safeZoneRadius * 0.75f,
+                        config.pillarMinSpacing,
+                        placedPillars,
+                        config.maxAttemptsPerObject,
+                        i
+                    );
+                    placedPillars.Add(pos);
+                    GameObject pillar = Instantiate(config.stunPillarPrefab, pos, Quaternion.Euler(0f, rng.Next(0, 4) * 90f, 0f), pillarParent);
+                    pillar.tag = "StunPillar";
+                }
+            }
+
+            // 2. Place Encounter-Specific Tactical Objectives (always dynamic per PCG challenge roll)
+            for (int i = 0; i < placedPillars.Count; i++)
+                placedObjectives.Add(placedPillars[i]);
+
             switch (island.EncounterType)
             {
                 case IslandEncounterType.SunBeaconSanctuary:
-                    for (int i = 0; i < 2; i++)
+                    int beaconCount = (island.Depth == 0) ? rng.Next(1, 3) : 2;
+                    for (int i = 0; i < beaconCount; i++)
                     {
                         if (config.sunBeaconPrefab == null) break;
                         Vector3 pos = FindValidPosition(
@@ -79,8 +96,7 @@ namespace SkyGate.PCG
                             placedObjectives, config.maxAttemptsPerObject, i
                         );
                         placedObjectives.Add(pos);
-                        placedPillars.Add(pos);
-                        GameObject obj = Instantiate(config.sunBeaconPrefab, pos, Quaternion.identity, island.transform);
+                        GameObject obj = Instantiate(config.sunBeaconPrefab, pos, Quaternion.identity, dynamicParent);
                         SunBeacon beacon = obj.GetComponent<SunBeacon>();
                         if (beacon != null) island.RegisterSunBeacon(beacon);
                     }
@@ -96,15 +112,15 @@ namespace SkyGate.PCG
                             placedObjectives, config.maxAttemptsPerObject, i
                         );
                         placedObjectives.Add(pos);
-                        placedPillars.Add(pos);
-                        GameObject obj = Instantiate(config.runeAnchorPrefab, pos, Quaternion.identity, island.transform);
+                        GameObject obj = Instantiate(config.runeAnchorPrefab, pos, Quaternion.identity, dynamicParent);
                         RuneAnchor anchor = obj.GetComponent<RuneAnchor>();
                         if (anchor != null) island.RegisterRuneAnchor(anchor);
                     }
                     break;
 
                 case IslandEncounterType.StormSurgeTower:
-                    for (int i = 0; i < 2; i++)
+                    int crystalCount = (island.Depth == 0) ? rng.Next(1, 3) : 2;
+                    for (int i = 0; i < crystalCount; i++)
                     {
                         if (config.stormCrystalPrefab == null) break;
                         Vector3 pos = FindValidPosition(
@@ -113,18 +129,21 @@ namespace SkyGate.PCG
                             placedObjectives, config.maxAttemptsPerObject, i
                         );
                         placedObjectives.Add(pos);
-                        placedPillars.Add(pos);
-                        GameObject obj = Instantiate(config.stormCrystalPrefab, pos, Quaternion.identity, island.transform);
+                        GameObject obj = Instantiate(config.stormCrystalPrefab, pos, Quaternion.identity, dynamicParent);
                         StormCrystal crystal = obj.GetComponent<StormCrystal>();
                         if (crystal != null) island.RegisterStormCrystal(crystal);
                     }
                     break;
 
                 case IslandEncounterType.BossSanctum:
-                    if (config.victoryChestPrefab != null)
+                    if (island.VictoryChest != null)
+                    {
+                        island.VictoryChest.SetUnlocked(false);
+                    }
+                    else if (config.victoryChestPrefab != null)
                     {
                         Vector3 chestPos = center + new Vector3(0f, 0f, island.ArenaSize.y * 0.32f);
-                        GameObject chestObj = Instantiate(config.victoryChestPrefab, chestPos, Quaternion.Euler(0f, 180f, 0f), island.transform);
+                        GameObject chestObj = Instantiate(config.victoryChestPrefab, chestPos, Quaternion.Euler(0f, 180f, 0f), dynamicParent);
                         VictoryChest chest = chestObj.GetComponent<VictoryChest>();
                         if (chest != null)
                         {
@@ -135,8 +154,8 @@ namespace SkyGate.PCG
                     break;
             }
 
-            // 3. Place Heal Orbs (1 if normal, 2 if player struggling in DDA)
-            int healCount = ddaContext.difficultyMultiplier < 0.92f ? 2 : (island.Depth >= 2 ? 1 : 0);
+            // 3. Place Heal Orbs (1 if normal >= Depth 1, 2 if player struggling in DDA)
+            int healCount = ddaContext.difficultyMultiplier < 0.92f ? 2 : (island.Depth >= 1 ? 1 : 0);
             for (int i = 0; i < healCount; i++)
             {
                 if (config.healOrbPrefab == null) break;
@@ -145,16 +164,19 @@ namespace SkyGate.PCG
                     3.0f, 3.0f, placedObjectives, config.maxAttemptsPerObject, i + 2
                 );
                 placedObjectives.Add(pos);
-                GameObject orbObj = Instantiate(config.healOrbPrefab, pos + Vector3.up * 0.7f, Quaternion.identity, island.transform);
+                GameObject orbObj = Instantiate(config.healOrbPrefab, pos + Vector3.up * 0.7f, Quaternion.identity, dynamicParent);
                 HealOrb orb = orbObj.GetComponent<HealOrb>();
                 if (orb != null) island.RegisterHealOrb(orb);
             }
 
-            // 4. Spawn Enemies (Rule 1: >= 5.0m from Player Entrance Spawn Point)
-            SpawnEncounterEnemies(island, config, rng, ddaContext, center, entrancePos, placedEnemies);
+            // 4. Spawn Randomized Enemies (Rule 1: >= 5.0m from Player Entrance Spawn Point)
+            for (int i = 0; i < placedPillars.Count; i++)
+                placedEnemies.Add(placedPillars[i]);
+            SpawnEncounterEnemies(island, config, rng, ddaContext, center, entrancePos, placedEnemies, dynamicParent);
 
-            // 5. Place Perimeter Scenic Backdrops (North, East, West edges only; South kept open for camera)
-            SpawnPerimeterBackdrops(island, config, rng, center);
+            // 5. Place Perimeter Scenic Backdrops only when generating layout procedurally from scratch
+            if (spawnStaticLayoutProps)
+                SpawnPerimeterBackdrops(island, config, rng, center);
         }
 
         private void SpawnEncounterEnemies(
@@ -164,53 +186,85 @@ namespace SkyGate.PCG
             DifficultyContext ddaContext,
             Vector3 center,
             Vector3 entrancePos,
-            List<Vector3> placedEnemies)
+            List<Vector3> placedEnemies,
+            Transform enemyParent)
         {
             switch (island.EncounterType)
             {
                 case IslandEncounterType.StartingSkirmish:
-                    SpawnSingleEnemy(island, config.breezeImpPrefab, config.breezeImpArchetype, rng, ddaContext, center, entrancePos, config, placedEnemies, 0);
-                    SpawnSingleEnemy(island, config.breezeImpPrefab, config.breezeImpArchetype, rng, ddaContext, center, entrancePos, config, placedEnemies, 1);
-                    SpawnSingleEnemy(island, config.skySpritePrefab, config.skySpriteArchetype, rng, ddaContext, center, entrancePos, config, placedEnemies, 2);
-                    break;
-
                 case IslandEncounterType.Skirmish:
-                    SpawnSingleEnemy(island, config.breezeImpPrefab, config.breezeImpArchetype, rng, ddaContext, center, entrancePos, config, placedEnemies, 0);
-                    SpawnSingleEnemy(island, config.breezeImpPrefab, config.breezeImpArchetype, rng, ddaContext, center, entrancePos, config, placedEnemies, 1);
-                    SpawnSingleEnemy(island, config.skySpritePrefab, config.skySpriteArchetype, rng, ddaContext, center, entrancePos, config, placedEnemies, 2);
-                    if (ddaContext.difficultyMultiplier >= 1.05f || island.Depth >= 2)
+                {
+                    int total = rng.Next(2, 5); // 2..4 base enemies per stage/room
+                    if (island.Depth >= 2 || ddaContext.difficultyMultiplier >= 1.05f)
+                        total = Mathf.Min(5, total + 1);
+
+                    for (int i = 0; i < total; i++)
                     {
-                        SpawnSingleEnemy(island, config.skySpritePrefab, config.skySpriteArchetype, rng, ddaContext, center, entrancePos, config, placedEnemies, 3);
+                        bool pickWisp = island.Depth >= 1 && i == total - 1 && rng.NextDouble() < 0.35;
+                        bool pickRanged = !pickWisp && ((i % 2 == 1) || rng.NextDouble() < 0.40);
+                        GameObject prefab = pickWisp ? config.duskWispPrefab : (pickRanged ? config.skySpritePrefab : config.breezeImpPrefab);
+                        EnemyArchetypeSO arch = pickWisp ? config.duskWispArchetype : (pickRanged ? config.skySpriteArchetype : config.breezeImpArchetype);
+                        SpawnSingleEnemy(island, prefab, arch, rng, ddaContext, center, entrancePos, config, placedEnemies, i, enemyParent);
                     }
                     break;
+                }
 
                 case IslandEncounterType.SunBeaconSanctuary:
-                    SpawnSingleEnemy(island, config.duskWispPrefab, config.duskWispArchetype, rng, ddaContext, center, entrancePos, config, placedEnemies, 0);
-                    SpawnSingleEnemy(island, config.duskWispPrefab, config.duskWispArchetype, rng, ddaContext, center, entrancePos, config, placedEnemies, 1);
-                    SpawnSingleEnemy(island, config.breezeImpPrefab, config.breezeImpArchetype, rng, ddaContext, center, entrancePos, config, placedEnemies, 2);
-                    break;
+                {
+                    int total = rng.Next(2, 5); // 2..4 base enemies
+                    if (island.Depth >= 2 && ddaContext.difficultyMultiplier >= 1.08f)
+                        total = Mathf.Min(5, total + 1);
 
-                case IslandEncounterType.ColossusArena:
-                    SpawnSingleEnemy(island, config.crystalGolemPrefab, config.crystalGolemArchetype, rng, ddaContext, center, entrancePos, config, placedEnemies, 0);
-                    SpawnSingleEnemy(island, config.skySpritePrefab, config.skySpriteArchetype, rng, ddaContext, center, entrancePos, config, placedEnemies, 1);
-                    if (ddaContext.difficultyMultiplier >= 1.08f)
+                    for (int i = 0; i < total; i++)
                     {
-                        SpawnSingleEnemy(island, config.breezeImpPrefab, config.breezeImpArchetype, rng, ddaContext, center, entrancePos, config, placedEnemies, 2);
+                        double roll = rng.NextDouble();
+                        GameObject prefab = roll < 0.45 ? config.duskWispPrefab : (roll < 0.78 ? config.breezeImpPrefab : config.skySpritePrefab);
+                        EnemyArchetypeSO arch = roll < 0.45 ? config.duskWispArchetype : (roll < 0.78 ? config.breezeImpArchetype : config.skySpriteArchetype);
+                        SpawnSingleEnemy(island, prefab, arch, rng, ddaContext, center, entrancePos, config, placedEnemies, i, enemyParent);
                     }
                     break;
+                }
+
+                case IslandEncounterType.ColossusArena:
+                {
+                    SpawnSingleEnemy(island, config.crystalGolemPrefab, config.crystalGolemArchetype, rng, ddaContext, center, entrancePos, config, placedEnemies, 0, enemyParent);
+                    int escorts = island.Depth == 0 ? rng.Next(1, 3) : rng.Next(1, 4);
+                    if (ddaContext.difficultyMultiplier >= 1.12f)
+                        escorts = Mathf.Min(3, escorts + 1);
+
+                    for (int i = 0; i < escorts; i++)
+                    {
+                        bool useSprite = (i == 0) || rng.NextDouble() < 0.50;
+                        GameObject prefab = useSprite ? config.skySpritePrefab : config.breezeImpPrefab;
+                        EnemyArchetypeSO arch = useSprite ? config.skySpriteArchetype : config.breezeImpArchetype;
+                        SpawnSingleEnemy(island, prefab, arch, rng, ddaContext, center, entrancePos, config, placedEnemies, i + 1, enemyParent);
+                    }
+                    break;
+                }
 
                 case IslandEncounterType.StormSurgeTower:
-                    SpawnSingleEnemy(island, config.skySpritePrefab, config.skySpriteArchetype, rng, ddaContext, center, entrancePos, config, placedEnemies, 0);
-                    SpawnSingleEnemy(island, config.duskWispPrefab, config.duskWispArchetype, rng, ddaContext, center, entrancePos, config, placedEnemies, 1);
-                    SpawnSingleEnemy(island, config.breezeImpPrefab, config.breezeImpArchetype, rng, ddaContext, center, entrancePos, config, placedEnemies, 2);
+                {
+                    int total = rng.Next(2, 5); // 2..4 defenders
+                    if (ddaContext.difficultyMultiplier >= 1.06f)
+                        total = Mathf.Min(5, total + 1);
+
+                    for (int i = 0; i < total; i++)
+                    {
+                        double roll = rng.NextDouble();
+                        GameObject prefab = roll < 0.42 ? config.skySpritePrefab : (roll < 0.74 ? config.duskWispPrefab : config.breezeImpPrefab);
+                        EnemyArchetypeSO arch = roll < 0.42 ? config.skySpriteArchetype : (roll < 0.74 ? config.duskWispArchetype : config.breezeImpArchetype);
+                        SpawnSingleEnemy(island, prefab, arch, rng, ddaContext, center, entrancePos, config, placedEnemies, i, enemyParent);
+                    }
                     break;
+                }
 
                 case IslandEncounterType.BossSanctum:
+                {
                     Vector3 bossPos = center + new Vector3(0f, 0f, island.ArenaSize.y * 0.14f);
                     placedEnemies.Add(bossPos);
                     if (config.zephyrGuardianPrefab != null)
                     {
-                        GameObject bossObj = Instantiate(config.zephyrGuardianPrefab, bossPos, Quaternion.Euler(0f, 180f, 0f), island.transform);
+                        GameObject bossObj = Instantiate(config.zephyrGuardianPrefab, bossPos, Quaternion.Euler(0f, 180f, 0f), enemyParent);
                         EnemyBrain bossBrain = bossObj.GetComponent<EnemyBrain>();
                         if (bossBrain != null)
                         {
@@ -223,7 +277,17 @@ namespace SkyGate.PCG
                             island.RegisterSpawnedEnemy(bossBrain);
                         }
                     }
+
+                    int guardCount = ddaContext.difficultyMultiplier >= 1.05f ? rng.Next(1, 3) : rng.Next(0, 2);
+                    for (int i = 0; i < guardCount; i++)
+                    {
+                        bool useSprite = i % 2 == 1;
+                        GameObject prefab = useSprite ? config.skySpritePrefab : config.breezeImpPrefab;
+                        EnemyArchetypeSO arch = useSprite ? config.skySpriteArchetype : config.breezeImpArchetype;
+                        SpawnSingleEnemy(island, prefab, arch, rng, ddaContext, center, entrancePos, config, placedEnemies, i + 1, enemyParent);
+                    }
                     break;
+                }
             }
         }
 
@@ -237,7 +301,8 @@ namespace SkyGate.PCG
             Vector3 entrancePos,
             PCGConfigSO config,
             List<Vector3> placedEnemies,
-            int fallbackIndex)
+            int fallbackIndex,
+            Transform enemyParent)
         {
             if (prefab == null) return;
 
@@ -254,7 +319,7 @@ namespace SkyGate.PCG
             );
             placedEnemies.Add(spawnPos);
 
-            GameObject enemyObj = Instantiate(prefab, spawnPos, Quaternion.Euler(0f, 180f, 0f), island.transform);
+            GameObject enemyObj = Instantiate(prefab, spawnPos, Quaternion.Euler(0f, 180f, 0f), enemyParent);
             EnemyBrain brain = enemyObj.GetComponent<EnemyBrain>();
             if (brain != null)
             {

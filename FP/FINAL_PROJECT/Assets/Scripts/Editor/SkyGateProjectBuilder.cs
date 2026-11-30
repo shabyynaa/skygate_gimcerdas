@@ -71,7 +71,7 @@ namespace SkyGate.EditorTools
             // 5. Build all 4 Scenes & register in Build Settings
             CreateAssetShowcaseScene(mats, envPrefabs, gameplayPrefabs, enemyPrefabs, corePrefabs);
             CreateCombatSandboxScene(mats, envPrefabs, gameplayPrefabs, enemyPrefabs, corePrefabs, archetypes);
-            CreateGameplayScene(mats, corePrefabs);
+            CreateGameplayScene(mats, envPrefabs, gameplayPrefabs, corePrefabs, pcgConfig);
             CreateMainMenuScene(mats, envPrefabs, gameplayPrefabs, enemyPrefabs, corePrefabs);
             ConfigureBuildSettings();
 
@@ -112,6 +112,55 @@ namespace SkyGate.EditorTools
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
             Debug.Log("[SkyGateBuilder] Rebuilt MainMenu scene cleanly.");
+        }
+
+        [MenuItem("SkyGate/Rebuild Gameplay Scene Layout Only")]
+        public static void RebuildGameplaySceneOnly()
+        {
+            EnsureDirectories();
+            EnsureTMPResources();
+            var mats = CreateAllMaterials();
+            var envPrefabs = new Dictionary<string, GameObject>
+            {
+                ["IslandSlab"] = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Environment/IslandSlab_Base.prefab"),
+                ["ArchedBridge"] = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Environment/ArchedStoneBridge.prefab"),
+                ["StunPillar"] = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Environment/StunPillar_Monolith.prefab"),
+                ["BackdropWindmill"] = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Environment/Backdrop_Windmill.prefab"),
+                ["BackdropFountain"] = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Environment/Backdrop_Fountain.prefab"),
+                ["BackdropArch"] = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Environment/Backdrop_Arch.prefab"),
+                ["BackdropTree"] = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Environment/Backdrop_PineCluster.prefab")
+            };
+            var gameplayPrefabs = new Dictionary<string, GameObject>
+            {
+                ["LockdownBarrier"] = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Gameplay/LockdownBarrier.prefab"),
+                ["MathGateDoor"] = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Gameplay/MathGate_Door.prefab"),
+                ["VictoryChest"] = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Gameplay/VictoryChest.prefab")
+            };
+            var corePrefabs = new Dictionary<string, GameObject>
+            {
+                ["CameraRig"] = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Core/CameraRig.prefab"),
+                ["HUDCanvas"] = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Core/HUD_Canvas.prefab"),
+                ["GameSystems"] = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Core/GameSystems.prefab"),
+                ["Player"] = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Core/Player.prefab")
+            };
+            PCGConfigSO pcgConfig = AssetDatabase.LoadAssetAtPath<PCGConfigSO>("Assets/Data/PCG/PCGConfig_Default.asset");
+            if (pcgConfig != null)
+            {
+                pcgConfig.terraceElevationStep = 2.5f;
+                pcgConfig.depthForwardSpacing = 58.0f;
+                pcgConfig.branchLateralOffset = 30.0f;
+                pcgConfig.normalArenaSize = new Vector2(40f, 40f);
+                pcgConfig.bossArenaSize = new Vector2(48f, 48f);
+                pcgConfig.safeZoneRadius = 7.0f;
+                pcgConfig.pillarMinSpacing = 5.0f;
+                pcgConfig.objectiveMinSpacing = 6.5f;
+                pcgConfig.enemyMinSpacing = 3.8f;
+                EditorUtility.SetDirty(pcgConfig);
+            }
+            CreateGameplayScene(mats, envPrefabs, gameplayPrefabs, corePrefabs, pcgConfig);
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+            Debug.Log("[SkyGateBuilder] Rebuilt editable Gameplay scene layout cleanly.");
         }
 
         [MenuItem("SkyGate/Simulate PlayMode Room Clear & Export Telemetry")]
@@ -267,6 +316,7 @@ namespace SkyGate.EditorTools
                 case "FrostGolem":
                 case "Skeleton_Golem":
                 case "BlackKnight":
+                case "Mage":
                     return true;
                 default:
                     return false;
@@ -276,7 +326,7 @@ namespace SkyGate.EditorTools
         private static void ConfigureAssetImporters()
         {
             // 1. Character & Rig FBXs -> Humanoid Avatar + clean clip looping
-            string[] animFolders = new string[] { "Assets/Art/Characters", "Assets/Art/Enemies" };
+            string[] animFolders = new string[] { "Assets/Art/Characters", "Assets/Art/Characters/SkyMage", "Assets/Art/Enemies" };
             foreach (string folder in animFolders)
             {
                 if (!Directory.Exists(folder)) continue;
@@ -473,7 +523,7 @@ namespace SkyGate.EditorTools
             dict["NaturePine"] = CreateNatureMat("Assets/Materials/MAT_Nature_Pine.mat", urpLit, HexColor("#B2F449"), 0.08f, pineLeafTex, null, true);
             dict["NatureMushroom"] = CreateNatureMat("Assets/Materials/MAT_Nature_Mushroom.mat", urpLit, Color.white, 0.14f, mushTex, null, false);
             dict["NatureFlowers"] = CreateNatureMat("Assets/Materials/MAT_Nature_Flowers.mat", urpLit, Color.white, 0.12f, flowersTex, null, true);
-            dict["NatureGrass"] = CreateNatureMat("Assets/Materials/MAT_Nature_Grass.mat", urpLit, HexColor("#99EB3B"), 0.08f, grassTex, null, false, true);
+            dict["NatureGrass"] = CreateNatureMat("Assets/Materials/MAT_Nature_Grass.mat", urpLit, HexColor("#E4FFA0"), 0.08f, grassTex, null, false, true);
             dict["NatureRockTerracotta"] = CreateOrUpdateMat("Assets/Materials/MAT_Nature_Rock_Terracotta.mat", urpLit, HexColor("#E89B72"), 0.12f, rocksDesertTex);
             dict["NatureRockMossy"] = CreateOrUpdateMat("Assets/Materials/MAT_Nature_Rock_Mossy.mat", urpLit, Color.white, 0.14f, rocksMossyTex);
             dict["NaturePathRocks"] = CreateOrUpdateMat("Assets/Materials/MAT_Nature_PathRocks.mat", urpLit, HexColor("#F6EFE2"), 0.16f, pathRocksTex);
@@ -495,8 +545,14 @@ namespace SkyGate.EditorTools
             dict["HealEmerald"] = CreateOrUpdateMat("Assets/Materials/MAT_Heal_Emerald.mat", urpLit, new Color(0.28f, 0.94f, 0.56f, 1f), 0.80f, null, new Color(0.22f, 0.88f, 0.48f) * 0.95f);
             dict["GlowArcane"] = CreateOrUpdateMat("Assets/Materials/MAT_Glow_Arcane.mat", urpLit, new Color(0.68f, 0.38f, 1.00f, 1f), 0.80f, null, new Color(0.62f, 0.30f, 1.00f) * 1.4f);
 
+            // Cozy Ghibli Sky Garden & Stylized Character Materials
+            SkyGateGhibliVisuals.RegisterGhibliMaterials(dict, urpLit);
+            cachedMaterials = dict;
+
             return dict;
         }
+
+        private static Dictionary<string, Material> cachedMaterials;
 
         private static Material CreateNatureMat(
             string path,
@@ -1111,15 +1167,15 @@ namespace SkyGate.EditorTools
 
             preset.safeOptions.Add(new MathGateOptionData
             {
-                gateTitle = "GATE A [SAFE]",
+                gateTitle = "PORTAL I",
                 isHighRisk = false,
-                positiveModifier = new MathGateModifier { effectType = MathGateEffectType.HealHP, value = 25f, allowOverhealShield = true }
+                positiveModifier = new MathGateModifier { effectType = MathGateEffectType.AddSpirits, value = 2f }
             });
             preset.riskyOptions.Add(new MathGateOptionData
             {
-                gateTitle = "GATE B [RISK]",
+                gateTitle = "PORTAL II",
                 isHighRisk = true,
-                positiveModifier = new MathGateModifier { effectType = MathGateEffectType.DamageFlat, value = 6f },
+                positiveModifier = new MathGateModifier { effectType = MathGateEffectType.MultiplySpirits, value = 2f },
                 negativeModifier = new MathGateModifier { effectType = MathGateEffectType.TakeFlatDamage, value = 15f }
             });
             EditorUtility.SetDirty(preset);
@@ -1153,14 +1209,14 @@ namespace SkyGate.EditorTools
             GameObject visualArch = new GameObject("IslandVisualArch");
             visualArch.transform.SetParent(islandRoot.transform, false);
 
-            // Lush lime-chartreuse turf crown at Y = 0 (cylinder height=2 -> scaleY=0.06 gives top at -0.015f)
+            // Lush soft Studio Ghibli painterly meadow green ground at Y = 0
             GameObject grassCrown = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             grassCrown.name = "ArenaGrassCrown";
             Object.DestroyImmediate(grassCrown.GetComponent<Collider>());
             grassCrown.transform.SetParent(visualArch.transform, false);
             grassCrown.transform.localPosition = new Vector3(0f, -0.075f, 0f);
             grassCrown.transform.localScale = new Vector3(23.8f, 0.06f, 23.8f);
-            grassCrown.GetComponent<Renderer>().sharedMaterial = mats["EmeraldGrass"];
+            grassCrown.GetComponent<Renderer>().sharedMaterial = mats["MeadowBase"];
 
             // Organic tapered rock cliff, soil rim, dangling roots, and orbiting mini-islets below Y = 0
             GameObject cliffAsset = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Environment/SkyIslands_Shuriken/meadow-sky-islets.glb");
@@ -1205,47 +1261,16 @@ namespace SkyGate.EditorTools
                 cliffFallback.transform.localScale = new Vector3(7.4f, 2.2f, 7.4f);
             }
 
-            // Central 3x3 Runic Sanctuary Plaza (-4, 0, 4 => crisp stonework hub surrounded by lush meadow grass)
-            float[] tileCoords = { -4f, 0f, 4f };
-            for (int ix = 0; ix < tileCoords.Length; ix++)
-            {
-                for (int iz = 0; iz < tileCoords.Length; iz++)
-                {
-                    GameObject tile = InstantiateVisualOnly(
-                        "Assets/Art/Environment/DungeonRemastered/floor_tile_large.obj",
-                        PrimitiveType.Cube, new Vector3(4f, 0.1f, 4f), mats["Dungeon"]);
-                    tile.name = $"CourtyardTile_{ix}_{iz}";
-                    tile.transform.SetParent(visualArch.transform, false);
-                    tile.transform.localPosition = new Vector3(tileCoords[ix], -0.025f, tileCoords[iz]);
-                    tile.transform.localRotation = Quaternion.Euler(0f, ((ix + iz) % 4) * 90f, 0f);
-                }
-            }
+            // Lush Studio Ghibli Wildflower Meadow (Kenney Nature Kit CC0 grass tufts, colorful flowers,
+            // cream stepping stones, right-side crystal stream, lush bushes, Sakura & Golden trees — ZERO white slab!)
+            SkyGateGhibliVisuals.PopulateLushGhibliMeadow(visualArch.transform, mats);
 
-            // Natural stepping-stone cobble trails extending from central sanctuary to gates & sides
-            Vector3[] pathNodes = {
-                new Vector3(-0.35f, -0.02f,  6.5f), new Vector3( 0.40f, -0.02f,  8.3f), new Vector3(-0.20f, -0.02f, 10.0f),
-                new Vector3( 0.35f, -0.02f, -6.5f), new Vector3(-0.40f, -0.02f, -8.3f), new Vector3( 0.20f, -0.02f,-10.0f),
-                new Vector3( 6.4f,  -0.02f,  0.3f), new Vector3( 8.2f,  -0.02f, -0.35f),
-                new Vector3(-6.4f,  -0.02f, -0.3f), new Vector3(-8.2f,  -0.02f,  0.35f)
-            };
-            for (int i = 0; i < pathNodes.Length; i++)
-            {
-                string stepPath = (i % 3 == 0)
-                    ? "Assets/Art/Environment/StylizedNature/FBX/RockPath_Round_Wide.fbx"
-                    : "Assets/Art/Environment/StylizedNature/FBX/RockPath_Round_Small_" + ((i % 3)) + ".fbx";
-                GameObject stepStone = InstantiateNatureProp(stepPath, Vector3.one * 0.92f, mats);
-                stepStone.name = $"SteppingStone_{i}";
-                stepStone.transform.SetParent(visualArch.transform, false);
-                stepStone.transform.localPosition = pathNodes[i];
-                stepStone.transform.localRotation = Quaternion.Euler(0f, i * 47f, 0f);
-            }
-
-            // Corner Terraces & Landmarks (Tall puffy trees on NORTH corners only; low foliage/crystals on SOUTH so camera stays clear)
+            // Corner Cliff Outcrops & Warm Wooden Garden Lantern Posts
             Vector2[] corners = {
                 new Vector2(-9.35f,  9.35f), // NW
                 new Vector2( 9.35f,  9.35f), // NE
-                new Vector2(-9.35f, -9.35f), // SW (low profile)
-                new Vector2( 9.35f, -9.35f)  // SE (low profile)
+                new Vector2(-9.35f, -9.35f), // SW
+                new Vector2( 9.35f, -9.35f)  // SE
             };
             for (int c = 0; c < corners.Length; c++)
             {
@@ -1253,7 +1278,6 @@ namespace SkyGate.EditorTools
                 float cz = corners[c].y;
                 bool isNorth = cz > 0f;
 
-                // Terracotta cliff outcropping anchoring corner ledge underneath
                 string rimRockPath = (c % 2 == 0)
                     ? "Assets/Art/Environment/StylizedNature/FBX/Rock_Medium_1.fbx"
                     : "Assets/Art/Environment/StylizedNature/FBX/Rock_Medium_2.fbx";
@@ -1263,136 +1287,25 @@ namespace SkyGate.EditorTools
                 ledgeRock.transform.localPosition = new Vector3(cx * 1.03f, -1.65f, cz * 1.03f);
                 ledgeRock.transform.localRotation = Quaternion.Euler(0f, c * 83f, 0f);
 
-                // Small surface accent rock
-                GameObject edgeBoulder = InstantiateNatureProp("Assets/Art/Environment/StylizedNature/FBX/Rock_Medium_3.fbx", Vector3.one * 0.52f, mats, true);
-                edgeBoulder.name = $"CornerBoulder_{c}";
-                edgeBoulder.transform.SetParent(visualArch.transform, false);
-                edgeBoulder.transform.localPosition = new Vector3(cx + (cx > 0 ? -0.95f : 0.95f), -0.05f, cz + (cz > 0 ? 0.35f : -0.35f));
-                edgeBoulder.transform.localRotation = Quaternion.Euler(0f, c * 65f + 22f, 0f);
-
-                // Stylized corner stone post + warm torch
-                GameObject cornerCol = InstantiateVisualOnly(
-                    "Assets/Art/Environment/DungeonRemastered/column.obj",
-                    PrimitiveType.Cylinder, new Vector3(0.6f, 1.2f, 0.6f), mats["Dungeon"]);
-                cornerCol.name = $"CornerColumn_{c}";
-                cornerCol.transform.SetParent(visualArch.transform, false);
-                cornerCol.transform.localPosition = new Vector3(cx * 0.88f, 0f, cz * 0.98f);
-                cornerCol.transform.localScale = Vector3.one * 0.85f;
-
-                GameObject torch = InstantiateVisualOnly(
-                    "Assets/Art/Environment/DungeonRemastered/torch_lit.obj",
-                    PrimitiveType.Cylinder, new Vector3(0.35f, 0.9f, 0.35f), mats["Dungeon"]);
-                torch.name = $"CornerTorch_{c}";
-                torch.transform.SetParent(cornerCol.transform, false);
-                torch.transform.localPosition = new Vector3(0f, 1.60f, 0f);
-
-                // Glowing cyan crystal spire echoing Moon Tribe crystal clusters
-                GameObject gem = InstantiateVisualOnly(
-                    isNorth ? "Assets/Art/Environment/Props/Gem_Large.fbx" : "Assets/Art/Environment/Props/Gem_Medium.fbx",
-                    PrimitiveType.Cube, new Vector3(0.7f, 1.3f, 0.7f), mats["RuneCrystal"]);
-                gem.name = $"CornerCrystal_{c}";
-                gem.transform.SetParent(visualArch.transform, false);
-                gem.transform.localPosition = new Vector3(cx + (cx > 0 ? 0.45f : -0.45f), 0.1f, cz + (cz > 0 ? -1.15f : 1.15f));
-                gem.transform.localRotation = Quaternion.Euler(6f * (cz > 0 ? -1f : 1f), c * 40f, 8f * (cx > 0 ? 1f : -1f));
-                gem.transform.localScale = Vector3.one * (isNorth ? 1.55f : 1.15f);
-
-                // Flowering bush & meadow flowers
-                GameObject bush = InstantiateNatureProp("Assets/Art/Environment/StylizedNature/FBX/Bush_Common_Flowers.fbx", Vector3.one * 0.65f, mats);
-                bush.name = $"CornerBush_{c}";
-                bush.transform.SetParent(visualArch.transform, false);
-                bush.transform.localPosition = new Vector3(cx, 0f, cz + (isNorth ? -0.95f : 0.75f));
-                bush.transform.localRotation = Quaternion.Euler(0f, c * 95f, 0f);
-
-                GameObject flower = InstantiateNatureProp(
-                    (c % 2 == 0) ? "Assets/Art/Environment/StylizedNature/FBX/Flower_3_Group.fbx" : "Assets/Art/Environment/StylizedNature/FBX/Flower_4_Group.fbx",
-                    Vector3.one * 0.36f, mats);
-                flower.name = $"CornerFlowers_{c}";
-                flower.transform.SetParent(visualArch.transform, false);
-                flower.transform.localPosition = new Vector3(cx + (cx > 0 ? -1.45f : 1.45f), 0f, cz * 0.90f);
-
-                if (isNorth)
-                {
-                    string treePath = (c == 0)
-                        ? "Assets/Art/Environment/StylizedNature/FBX/CommonTree_1.fbx"
-                        : "Assets/Art/Environment/StylizedNature/FBX/CommonTree_3.fbx";
-                    GameObject tree = InstantiateNatureProp(treePath, Vector3.one * 0.62f, mats);
-                    tree.name = $"CornerTree_{c}";
-                    tree.transform.SetParent(visualArch.transform, false);
-                    tree.transform.localPosition = new Vector3(cx * 1.04f, 0f, cz * 1.02f);
-                    tree.transform.localRotation = Quaternion.Euler(0f, c * 115f + 20f, 0f);
-                }
+                SkyGateGhibliVisuals.BuildGardenLanternPost(
+                    visualArch.transform,
+                    new Vector3(cx * 0.82f, 0f, cz * 0.84f),
+                    cx > 0 ? -135f : 135f,
+                    mats,
+                    addPointLight: isNorth);
             }
 
-            // Lush East/West Rim Foliage, Grass Tufts & Banners (open vista, zero fortress walls!)
-            foreach (float sideSign in new[] { -1f, 1f })
-            {
-                foreach (float zOff in new[] { -5.2f, -2.0f, 2.2f, 5.4f })
-                {
-                    GameObject grass = InstantiateNatureProp(
-                        zOff > 0 ? "Assets/Art/Environment/StylizedNature/FBX/Grass_Common_Tall.fbx" : "Assets/Art/Environment/StylizedNature/FBX/Grass_Common_Short.fbx",
-                        Vector3.one * 0.58f, mats);
-                    grass.name = $"RimGrass_{(sideSign < 0 ? "W" : "E")}_{zOff:0}";
-                    grass.transform.SetParent(visualArch.transform, false);
-                    grass.transform.localPosition = new Vector3(sideSign * 10.15f, -0.02f, zOff);
-                    grass.transform.localRotation = Quaternion.Euler(0f, zOff * 37f, 0f);
-                }
-
-                GameObject midBush = InstantiateNatureProp("Assets/Art/Environment/StylizedNature/FBX/Bush_Common_Flowers.fbx", Vector3.one * 0.58f, mats);
-                midBush.name = sideSign < 0 ? "WestRimBush" : "EastRimBush";
-                midBush.transform.SetParent(visualArch.transform, false);
-                midBush.transform.localPosition = new Vector3(sideSign * 10.35f, -0.02f, 3.8f);
-
-                GameObject sideRock = InstantiateNatureProp("Assets/Art/Environment/StylizedNature/FBX/Rock_Medium_1.fbx", new Vector3(1.1f, 0.9f, 1.1f), mats, true);
-                sideRock.name = sideSign < 0 ? "WestCliffLedge" : "EastCliffLedge";
-                sideRock.transform.SetParent(visualArch.transform, false);
-                sideRock.transform.localPosition = new Vector3(sideSign * 11.45f, -1.65f, -4.4f);
-
-                GameObject banner = InstantiateVisualOnly(
-                    "Assets/Art/Environment/DungeonRemastered/banner_patternA_blue.obj",
-                    PrimitiveType.Cube, new Vector3(1.2f, 2.4f, 0.2f), mats["Dungeon"]);
-                banner.name = sideSign < 0 ? "WestBanner" : "EastBanner";
-                banner.transform.SetParent(visualArch.transform, false);
-                banner.transform.localPosition = new Vector3(sideSign * 10.25f, -0.10f, -3.8f);
-                banner.transform.localRotation = Quaternion.Euler(0f, sideSign < 0 ? 90f : -90f, 0f);
-            }
-
-            // North/South Gatehouse Piers leaving 8.4m clear gate/bridge openings (X in [-4.2, +4.2])
+            // North/South Garden Lantern Framing Posts
             foreach (float zSign in new[] { -1f, 1f })
             {
                 foreach (float xSign in new[] { -1f, 1f })
                 {
-                    GameObject gatePier = InstantiateVisualOnly(
-                        "Assets/Art/Environment/DungeonRemastered/column.obj",
-                        PrimitiveType.Cylinder, new Vector3(0.8f, 1.6f, 0.8f), mats["Dungeon"]);
-                    gatePier.name = $"GatePier_{(zSign > 0 ? "N" : "S")}_{(xSign > 0 ? "E" : "W")}";
-                    gatePier.transform.SetParent(visualArch.transform, false);
-                    gatePier.transform.localPosition = new Vector3(xSign * 4.45f, 0f, zSign * 10.45f);
-                    gatePier.transform.localScale = new Vector3(1.1f, 1.1f, 1.1f);
-
-                    GameObject gateTorch = InstantiateVisualOnly(
-                        "Assets/Art/Environment/DungeonRemastered/torch_lit.obj",
-                        PrimitiveType.Cylinder, new Vector3(0.4f, 1.0f, 0.4f), mats["Dungeon"]);
-                    gateTorch.name = $"GateTorch_{(zSign > 0 ? "N" : "S")}_{(xSign > 0 ? "E" : "W")}";
-                    gateTorch.transform.SetParent(gatePier.transform, false);
-                    gateTorch.transform.localPosition = new Vector3(0f, 1.55f, 0f);
-
-                    GameObject pierBush = InstantiateNatureProp("Assets/Art/Environment/StylizedNature/FBX/Grass_Common_Short.fbx", Vector3.one * 0.78f, mats);
-                    pierBush.name = $"PierTuft_{(zSign > 0 ? "N" : "S")}_{(xSign > 0 ? "E" : "W")}";
-                    pierBush.transform.SetParent(visualArch.transform, false);
-                    pierBush.transform.localPosition = new Vector3(xSign * 5.65f, -0.02f, zSign * 10.15f);
-
-                    if (zSign > 0f)
-                    {
-                        GameObject ptObj = new GameObject("TorchLight");
-                        ptObj.transform.SetParent(gateTorch.transform, false);
-                        ptObj.transform.localPosition = new Vector3(0f, 0.5f, 0f);
-                        Light tl = ptObj.AddComponent<Light>();
-                        tl.type = LightType.Point;
-                        tl.color = HexColor("#FFB74D");
-                        tl.intensity = 1.6f;
-                        tl.range = 6.5f;
-                        tl.shadows = LightShadows.None;
-                    }
+                    SkyGateGhibliVisuals.BuildGardenLanternPost(
+                        visualArch.transform,
+                        new Vector3(xSign * 5.2f, 0f, zSign * 10.15f),
+                        zSign > 0 ? 180f : 0f,
+                        mats,
+                        addPointLight: false);
                 }
             }
 
@@ -1458,40 +1371,12 @@ namespace SkyGate.EditorTools
             tileTemplate.transform.SetParent(bridgeRoot.transform, false);
             tileTemplate.SetActive(false);
 
-            GameObject deckMesh = InstantiateVisualOnly(
-                "Assets/Art/Environment/DungeonRemastered/floor_tile_large.obj",
-                PrimitiveType.Cube, new Vector3(4f, 0.15f, 4f), mats["BridgeStone"]);
-            deckMesh.name = "BridgeDeckMesh";
-            deckMesh.transform.SetParent(tileTemplate.transform, false);
-            deckMesh.transform.localPosition = new Vector3(0f, -0.035f, 0f);
-            deckMesh.transform.localScale = new Vector3(1.04f, 1f, 1f);
-
-            GameObject leftRail = InstantiateVisualOnly(
-                "Assets/Art/Environment/DungeonRemastered/barrier.obj",
-                PrimitiveType.Cube, new Vector3(0.4f, 1.1f, 4f), mats["Dungeon"]);
-            leftRail.name = "LeftBalustrade";
-            leftRail.transform.SetParent(tileTemplate.transform, false);
-            leftRail.transform.localPosition = new Vector3(-1.95f, 0f, 0f);
-            leftRail.transform.localRotation = Quaternion.Euler(0f, 90f, 0f);
-
-            GameObject rightRail = InstantiateVisualOnly(
-                "Assets/Art/Environment/DungeonRemastered/barrier.obj",
-                PrimitiveType.Cube, new Vector3(0.4f, 1.1f, 4f), mats["Dungeon"]);
-            rightRail.name = "RightBalustrade";
-            rightRail.transform.SetParent(tileTemplate.transform, false);
-            rightRail.transform.localPosition = new Vector3(1.95f, 0f, 0f);
-            rightRail.transform.localRotation = Quaternion.Euler(0f, -90f, 0f);
-
-            GameObject underArch = InstantiateNatureProp(
-                "Assets/Art/Environment/StylizedNature/FBX/Rock_Medium_2.fbx",
-                new Vector3(1.25f, 0.85f, 1.35f), mats, true);
-            underArch.name = "BridgeUnderRock";
-            underArch.transform.SetParent(tileTemplate.transform, false);
-            underArch.transform.localPosition = new Vector3(0f, -1.60f, 0f);
+            // Warm Ghibli Honey-Cedar Wooden Arched Bridge (zero dungeon stonework!)
+            SkyGateGhibliVisuals.BuildGhibliWoodenBridgeTemplate(tileTemplate.transform, mats);
 
             dict["Bridge"] = SaveAsPrefab(bridgeRoot, "Assets/Prefabs/Environment/ArchedStoneBridge.prefab");
 
-            // 3. StunPillar_Monolith.prefab (ASSET_CONTRACT Section 3.2: 3.2m height, Tag = StunPillar, Layer = Obstacle)
+            // 3. StunPillar_Monolith.prefab (Cozy Ghibli Mossy Blossom Garden Obelisk, Layer = Obstacle)
             GameObject pillarRoot = new GameObject("StunPillar_Monolith");
             pillarRoot.tag = "StunPillar";
             pillarRoot.layer = obsLayer >= 0 ? obsLayer : 0;
@@ -1500,31 +1385,7 @@ namespace SkyGate.EditorTools
             pCol.height = 3.2f;
             pCol.center = new Vector3(0f, 1.6f, 0f);
 
-            GameObject pillarModel = InstantiateVisualOnly(
-                "Assets/Art/Environment/DungeonRemastered/pillar_decorated.obj",
-                PrimitiveType.Cylinder, new Vector3(1.1f, 1.6f, 1.1f), mats["Dungeon"]);
-            pillarModel.name = "PillarMesh";
-            pillarModel.transform.SetParent(pillarRoot.transform, false);
-            pillarModel.transform.localPosition = Vector3.zero;
-            pillarModel.transform.localScale = new Vector3(0.72f, 0.80f, 0.72f);
-            pillarModel.layer = obsLayer >= 0 ? obsLayer : 0;
-
-            GameObject pBanner = InstantiateVisualOnly(
-                "Assets/Art/Environment/DungeonRemastered/banner_shield_blue.obj",
-                PrimitiveType.Cube, Vector3.one, mats["Dungeon"]);
-            pBanner.name = "PillarShieldBanner";
-            pBanner.transform.SetParent(pillarRoot.transform, false);
-            pBanner.transform.localPosition = new Vector3(0f, -0.35f, -0.15f);
-            pBanner.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
-            pBanner.transform.localScale = new Vector3(0.55f, 0.55f, 0.55f);
-
-            GameObject pTorch = InstantiateVisualOnly(
-                "Assets/Art/Environment/DungeonRemastered/torch_mounted.obj",
-                PrimitiveType.Cube, Vector3.one, mats["Dungeon"]);
-            pTorch.name = "PillarTorch";
-            pTorch.transform.SetParent(pillarRoot.transform, false);
-            pTorch.transform.localPosition = new Vector3(0f, 2.0f, -0.58f);
-            pTorch.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
+            SkyGateGhibliVisuals.BuildGhibliBlossomPillarVisual(pillarRoot.transform, mats, obsLayer >= 0 ? obsLayer : 0);
 
             dict["StunPillar"] = SaveAsPrefab(pillarRoot, "Assets/Prefabs/Environment/StunPillar_Monolith.prefab");
 
@@ -1645,83 +1506,68 @@ namespace SkyGate.EditorTools
 
             foreach (float xPost in new[] { -4.1f, 4.1f })
             {
-                GameObject post = InstantiateVisualOnly("Assets/Art/Environment/DungeonRemastered/pillar.obj", PrimitiveType.Cylinder, Vector3.one, mats["Dungeon"]);
-                post.name = "BarrierPost";
+                GameObject post = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                post.name = "BarrierIvoryPost";
+                Object.DestroyImmediate(post.GetComponent<Collider>());
                 post.transform.SetParent(barrierRoot.transform, false);
-                post.transform.localPosition = new Vector3(xPost, 0f, 0f);
-                post.transform.localScale = new Vector3(0.55f, 0.72f, 0.55f);
+                post.transform.localPosition = new Vector3(xPost, 1.3f, 0f);
+                post.transform.localScale = new Vector3(0.45f, 1.35f, 0.45f);
+                post.GetComponent<Renderer>().sharedMaterial = mats["IvoryMarble"];
             }
             dict["LockdownBarrier"] = SaveAsPrefab(barrierRoot, "Assets/Prefabs/Gameplay/LockdownBarrier.prefab");
 
-            // 2. MathGate_Door.prefab (Sculpted HalloweenBits Arch + Spinning Gem + Glowing Portal + Banners)
+            // 2. MathGate_Door.prefab (Ivory-Marble & Gold Floral Garden Archway — NO Safe/Risk labels!)
             GameObject gateRoot = new GameObject("MathGate_Door");
             gateRoot.tag = "MathGate";
             if (triggerLayer >= 0) gateRoot.layer = triggerLayer;
             BoxCollider gateCol = gateRoot.AddComponent<BoxCollider>();
             gateCol.isTrigger = true;
-            gateCol.size = new Vector3(3.8f, 3.6f, 1.6f);
-            gateCol.center = new Vector3(0f, 1.8f, 0f);
+            gateCol.size = new Vector3(3.8f, 3.8f, 1.6f);
+            gateCol.center = new Vector3(0f, 1.9f, 0f);
 
-            GameObject archModel = InstantiateVisualOnly(
-                "Assets/Art/Environment/HalloweenBits/arch_gate.obj",
-                PrimitiveType.Cube, new Vector3(4.0f, 4.0f, 0.7f), mats["HalloweenBits"]);
-            archModel.name = "StoneArchGate";
-            archModel.transform.SetParent(gateRoot.transform, false);
-            archModel.transform.localScale = new Vector3(0.95f, 0.90f, 1.0f);
-
-            foreach (float xSide in new[] { -1.95f, 1.95f })
-            {
-                GameObject b = InstantiateVisualOnly(
-                    "Assets/Art/Environment/DungeonRemastered/banner_patternA_blue.obj",
-                    PrimitiveType.Cube, Vector3.one, mats["Dungeon"]);
-                b.name = "GateBanner";
-                b.transform.SetParent(gateRoot.transform, false);
-                b.transform.localPosition = new Vector3(xSide, -0.2f, 0.1f);
-                b.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
-                b.transform.localScale = new Vector3(0.75f, 0.75f, 0.75f);
-            }
+            SkyGateGhibliVisuals.BuildGhibliGardenArchGateVisual(gateRoot.transform, mats);
 
             GameObject portalPane = GameObject.CreatePrimitive(PrimitiveType.Cube);
             portalPane.name = "PortalPane";
             Object.DestroyImmediate(portalPane.GetComponent<Collider>());
             portalPane.transform.SetParent(gateRoot.transform, false);
-            portalPane.transform.localPosition = new Vector3(0f, 1.65f, 0f);
-            portalPane.transform.localScale = new Vector3(2.75f, 2.95f, 0.12f);
+            portalPane.transform.localPosition = new Vector3(0f, 1.95f, 0f);
+            portalPane.transform.localScale = new Vector3(3.05f, 3.65f, 0.12f);
             Renderer portalRend = portalPane.GetComponent<Renderer>();
-            portalRend.sharedMaterial = mats["PortalSafe"];
+            portalRend.sharedMaterial = mats["PortalAqua"];
 
             GameObject crownGem = InstantiateVisualOnly(
                 "Assets/Art/Environment/Props/Gem_Medium.fbx",
-                PrimitiveType.Sphere, Vector3.one, mats["PortalSafe"]);
+                PrimitiveType.Sphere, Vector3.one, mats["PortalAqua"]);
             crownGem.name = "GateCrownCrystal";
             crownGem.transform.SetParent(gateRoot.transform, false);
-            crownGem.transform.localPosition = new Vector3(0f, 4.35f, 0f);
-            crownGem.transform.localScale = new Vector3(1.55f, 1.55f, 1.55f);
+            crownGem.transform.localPosition = new Vector3(0f, 4.95f, 0f);
+            crownGem.transform.localScale = new Vector3(1.35f, 1.35f, 1.35f);
             crownGem.AddComponent<SimpleAmbientMotion>().Configure(new Vector3(0f, 65f, 0f), 0.10f, 2.4f);
             Renderer crystalRend = crownGem.GetComponentInChildren<Renderer>();
 
             GameObject gateLightObj = new GameObject("GateLight");
             gateLightObj.transform.SetParent(gateRoot.transform, false);
-            gateLightObj.transform.localPosition = new Vector3(0f, 2.4f, -0.65f);
+            gateLightObj.transform.localPosition = new Vector3(0f, 2.5f, -0.75f);
             Light gateLight = gateLightObj.AddComponent<Light>();
             gateLight.type = LightType.Point;
-            gateLight.color = HexColor("#48CAE4");
-            gateLight.intensity = 2.6f;
-            gateLight.range = 8.0f;
+            gateLight.color = HexColor("#5CE1E6");
+            gateLight.intensity = 2.4f;
+            gateLight.range = 8.5f;
             gateLight.shadows = LightShadows.None;
 
             GameObject lockedSeal = GameObject.CreatePrimitive(PrimitiveType.Cube);
             lockedSeal.name = "LockedBarrierVisual";
             Object.DestroyImmediate(lockedSeal.GetComponent<Collider>());
             lockedSeal.transform.SetParent(gateRoot.transform, false);
-            lockedSeal.transform.localPosition = new Vector3(0f, 1.65f, 0f);
-            lockedSeal.transform.localScale = new Vector3(3.05f, 3.15f, 0.22f);
+            lockedSeal.transform.localPosition = new Vector3(0f, 1.95f, 0f);
+            lockedSeal.transform.localScale = new Vector3(3.15f, 3.70f, 0.22f);
             lockedSeal.GetComponent<Renderer>().sharedMaterial = mats["LockdownBarrier"];
             lockedSeal.SetActive(false);
 
-            TextMeshPro titleTmp = Create3DText(gateRoot.transform, "TitleText", new Vector3(0f, 5.10f, -0.25f), "GATE A [SAFE]", 3.2f, Color.white);
-            TextMeshPro posTmp = Create3DText(gateRoot.transform, "PositiveText", new Vector3(0f, 2.35f, -0.25f), "+25 HP", 4.2f, HexColor("#57CC68"));
-            TextMeshPro negTmp = Create3DText(gateRoot.transform, "NegativeText", new Vector3(0f, 1.40f, -0.25f), "", 3.8f, HexColor("#E63946"));
+            TextMeshPro titleTmp = Create3DText(gateRoot.transform, "TitleText", new Vector3(0f, 5.65f, -0.30f), "PORTAL I", 3.4f, Color.white);
+            TextMeshPro posTmp = Create3DText(gateRoot.transform, "PositiveText", new Vector3(0f, 2.55f, -0.30f), "+2 SPIRITS", 4.3f, Color.white);
+            TextMeshPro negTmp = Create3DText(gateRoot.transform, "NegativeText", new Vector3(0f, 1.55f, -0.30f), "", 3.8f, HexColor("#FFE8AD"));
 
             MathGateDoor doorComp = gateRoot.AddComponent<MathGateDoor>();
             SerializedObject doorSo = new SerializedObject(doorComp);
@@ -2172,35 +2018,10 @@ namespace SkyGate.EditorTools
             agent.angularSpeed = 720f;
             agent.acceleration = 24f;
 
-            GameObject visual = InstantiateVisualOnly(modelPath, PrimitiveType.Capsule, modelScale, fallbackMat, preserveTex: true, glowMat: glowMat);
-            visual.name = "ModelVisual";
-            visual.transform.SetParent(root.transform, false);
-            visual.transform.localScale = modelScale;
-
-            if (!string.IsNullOrEmpty(rightHandWeaponPath))
-            {
-                Transform rHand = FindDeepChild(visual.transform, "handslot.r");
-                if (rHand != null)
-                {
-                    GameObject rw = InstantiateVisualOnly(rightHandWeaponPath, PrimitiveType.Cube, new Vector3(0.15f, 0.8f, 0.15f), weaponFallbackMat ?? fallbackMat, preserveTex: true, glowMat: glowMat);
-                    rw.transform.SetParent(rHand, false);
-                }
-            }
-
-            if (!string.IsNullOrEmpty(leftHandWeaponPath))
-            {
-                Transform lHand = FindDeepChild(visual.transform, "handslot.l");
-                if (lHand != null)
-                {
-                    GameObject lw = InstantiateVisualOnly(leftHandWeaponPath, PrimitiveType.Cube, new Vector3(0.35f, 0.6f, 0.15f), weaponFallbackMat ?? fallbackMat, preserveTex: true, glowMat: glowMat);
-                    lw.transform.SetParent(lHand, false);
-                }
-            }
-
-            Animator anim = visual.GetComponent<Animator>();
-            if (anim == null) anim = visual.AddComponent<Animator>();
-            anim.runtimeAnimatorController = ac;
-            anim.applyRootMotion = false;
+            // Cozy Ghibli Stylized Elemental Sky Enemies (replaces old dungeon monsters!)
+            string ghibliKey = prefabName.Replace("Enemy_", "");
+            if (cachedMaterials == null) cachedMaterials = CreateAllMaterials();
+            SkyGateGhibliVisuals.BuildGhibliEnemyVisual(ghibliKey, root.transform, cachedMaterials);
 
             GameObject spawnPt = new GameObject("ProjectileSpawnPoint");
             spawnPt.transform.SetParent(root.transform, false);
@@ -2228,7 +2049,7 @@ namespace SkyGate.EditorTools
             EnemyBrain brain = root.AddComponent<EnemyBrain>();
             SerializedObject brainSo = new SerializedObject(brain);
             brainSo.FindProperty("archetype").objectReferenceValue = archetype;
-            brainSo.FindProperty("animator").objectReferenceValue = anim;
+            brainSo.FindProperty("animator").objectReferenceValue = null;
             brainSo.ApplyModifiedPropertiesWithoutUndo();
 
             root.AddComponent<HitFeedback>();
@@ -2312,15 +2133,15 @@ namespace SkyGate.EditorTools
         {
             PCGConfigSO cfg = CreateOrLoadSO<PCGConfigSO>("Assets/Data/PCG/PCGConfig_Default.asset");
             cfg.terraceElevationStep = 2.5f;
-            cfg.depthForwardSpacing = 32.0f;
-            cfg.branchLateralOffset = 14.5f;
-            cfg.normalArenaSize = new Vector2(22f, 22f);
-            cfg.bossArenaSize = new Vector2(26f, 26f);
+            cfg.depthForwardSpacing = 58.0f;
+            cfg.branchLateralOffset = 30.0f;
+            cfg.normalArenaSize = new Vector2(40f, 40f);
+            cfg.bossArenaSize = new Vector2(48f, 48f);
 
-            cfg.safeZoneRadius = 5.0f;
-            cfg.pillarMinSpacing = 3.5f;
-            cfg.objectiveMinSpacing = 4.5f;
-            cfg.enemyMinSpacing = 2.5f;
+            cfg.safeZoneRadius = 7.0f;
+            cfg.pillarMinSpacing = 5.0f;
+            cfg.objectiveMinSpacing = 6.5f;
+            cfg.enemyMinSpacing = 3.8f;
             cfg.maxAttemptsPerObject = 30;
 
             cfg.islandPlatformPrefab = envPrefabs["IslandSlab"];
@@ -2365,7 +2186,7 @@ namespace SkyGate.EditorTools
             var dict = new Dictionary<string, GameObject>();
             int playerLayer = LayerMask.NameToLayer("Player");
 
-            // 1. Player.prefab (ASSET_CONTRACT Section 3.3: 1.8m height, pivot at bottom-center)
+            // 1. Player.prefab (Stylized Cozy Ghibli Sky Mage + Orbital Sky Spirit Squad!)
             GameObject playerRoot = new GameObject("Player");
             playerRoot.tag = "Player";
             if (playerLayer >= 0) playerRoot.layer = playerLayer;
@@ -2377,65 +2198,31 @@ namespace SkyGate.EditorTools
             cc.slopeLimit = 50f;
             cc.stepOffset = 0.45f;
 
-            GameObject paladinVisual = InstantiateVisualOnly(
-                "Assets/Art/Characters/Paladin_with_Helmet.fbx",
-                PrimitiveType.Capsule, Vector3.one, mats["PlayerHero"], preserveTex: true);
-            paladinVisual.name = "HeroModel";
-            paladinVisual.transform.SetParent(playerRoot.transform, false);
-            paladinVisual.transform.localPosition = Vector3.zero;
-            paladinVisual.transform.localScale = new Vector3(0.70f, 0.70f, 0.70f);
-
-            // Attach KayKit Paladin Hammer & Shield to hand slots
-            Transform rightHand = FindDeepChild(paladinVisual.transform, "handslot.r");
-            if (rightHand != null)
-            {
-                GameObject weapon = InstantiateVisualOnly(
-                    "Assets/Art/Characters/paladin_hammer.fbx",
-                    PrimitiveType.Cube, new Vector3(0.15f, 0.85f, 0.15f), mats["PlayerHero"], preserveTex: true);
-                weapon.transform.SetParent(rightHand, false);
-            }
-
-            Transform leftHand = FindDeepChild(paladinVisual.transform, "handslot.l");
-            if (leftHand != null)
-            {
-                GameObject shield = InstantiateVisualOnly(
-                    "Assets/Art/Characters/paladin_shield.fbx",
-                    PrimitiveType.Cube, new Vector3(0.45f, 0.55f, 0.12f), mats["PlayerHero"], preserveTex: true);
-                shield.transform.SetParent(leftHand, false);
-            }
-
-            Animator anim = paladinVisual.GetComponent<Animator>();
-            if (anim == null) anim = paladinVisual.AddComponent<Animator>();
-            anim.runtimeAnimatorController = playerAc;
-            anim.applyRootMotion = false;
+            SkyGateGhibliVisuals.BuildGhibliSkyMageVisual(playerRoot.transform, mats, playerAc);
 
             HealthComponent playerHealth = playerRoot.AddComponent<HealthComponent>();
             SerializedObject phSo = new SerializedObject(playerHealth);
             phSo.FindProperty("isPlayer").boolValue = true;
             phSo.ApplyModifiedPropertiesWithoutUndo();
             playerRoot.AddComponent<PlayerStats>();
-            PlayerController pc = playerRoot.AddComponent<PlayerController>();
-            PlayerCombat pCombat = playerRoot.AddComponent<PlayerCombat>();
+            playerRoot.AddComponent<PlayerSpiritSquad>();
+            playerRoot.AddComponent<PlayerController>();
+            playerRoot.AddComponent<PlayerCombat>();
             playerRoot.AddComponent<HitFeedback>();
-
-            SerializedObject pcSo = new SerializedObject(pc);
-            pcSo.FindProperty("animator").objectReferenceValue = anim;
-            pcSo.ApplyModifiedPropertiesWithoutUndo();
-
-            SerializedObject pCombatSo = new SerializedObject(pCombat);
-            pCombatSo.FindProperty("animator").objectReferenceValue = anim;
-            pCombatSo.ApplyModifiedPropertiesWithoutUndo();
 
             dict["Player"] = SaveAsPrefab(playerRoot, "Assets/Prefabs/Core/Player.prefab");
 
-            // 2. CameraRig.prefab
+            // 2. CameraRig.prefab (URP Post-Processing + SMAA enabled for semi-realistic Ghibli look!)
             GameObject camObj = new GameObject("Main Camera");
             camObj.tag = "MainCamera";
             Camera cam = camObj.AddComponent<Camera>();
             cam.clearFlags = CameraClearFlags.Skybox;
             cam.fieldOfView = 56f;
             cam.nearClipPlane = 0.3f;
-            cam.farClipPlane = 300f;
+            cam.farClipPlane = 460f;
+            var urpCam = camObj.AddComponent<UnityEngine.Rendering.Universal.UniversalAdditionalCameraData>();
+            urpCam.renderPostProcessing = true;
+            urpCam.antialiasing = UnityEngine.Rendering.Universal.AntialiasingMode.SubpixelMorphologicalAntiAliasing;
             camObj.AddComponent<AudioListener>();
             camObj.AddComponent<ThirdPersonCamera>();
             dict["CameraRig"] = SaveAsPrefab(camObj, "Assets/Prefabs/Core/CameraRig.prefab");
@@ -2545,11 +2332,11 @@ namespace SkyGate.EditorTools
                 dIcon.sprite = iconDmg;
                 dIcon.preserveAspect = true;
             }
-            TMP_Text statsText = CreateUIText(vitalsPanel.transform, "StatsLineText", new Vector2(360f, 26f), new Vector2(14f, -34f), "ATK: 18  |  SPD: 6.5  |  ASPD: 100%", 15f, new Color(0.90f, 0.94f, 1.0f, 1f));
+            TMP_Text statsText = CreateUIText(vitalsPanel.transform, "StatsLineText", new Vector2(360f, 26f), new Vector2(14f, -34f), "SPIRITS: 1  |  ATK: 18  |  SPD: 6.5", 15f, new Color(0.90f, 0.94f, 1.0f, 1f));
 
             // Top-Center Room Progress Banner (compact width so never overlaps right debug panel at 1280x720)
             GameObject bannerPanel = CreateAnchoredPanel(canvasRoot.transform, "ObjectiveBannerPanel", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(-30f, -18f), new Vector2(560f, 84f), cardBg, goldAccent);
-            TMP_Text depthText = CreateUIText(bannerPanel.transform, "IslandDepthText", new Vector2(540f, 26f), new Vector2(0f, 16f), "DEPTH 0 / 4  (ELEVATION +0.0m)  —  STARTING SKIRMISH", 15f, cyanAccent);
+            TMP_Text depthText = CreateUIText(bannerPanel.transform, "IslandDepthText", new Vector2(540f, 26f), new Vector2(0f, 16f), "STAGE 1 / 4  (ELEVATION +0.0m)  —  BLOSSOM SKY GARDEN", 15f, cyanAccent);
             TMP_Text objText = CreateUIText(bannerPanel.transform, "ObjectiveText", new Vector2(540f, 30f), new Vector2(0f, -15f), "ENTER ISLAND ARENA TO BEGIN", 19f, goldAccent);
 
             // Boss Bar Panel (below Top-Center Banner)
@@ -2630,17 +2417,335 @@ namespace SkyGate.EditorTools
             return SaveAsPrefab(canvasRoot, "Assets/Prefabs/Core/HUD_Canvas.prefab");
         }
 
-        private static void CreateGameplayScene(Dictionary<string, Material> mats, Dictionary<string, GameObject> corePrefabs)
+        private static void CreateGameplayScene(
+            Dictionary<string, Material> mats,
+            Dictionary<string, GameObject> envPrefabs,
+            Dictionary<string, GameObject> gameplayPrefabs,
+            Dictionary<string, GameObject> corePrefabs,
+            PCGConfigSO pcgConfig)
         {
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             SetupDaylightAtmosphere(mats);
+            if (mats != null && mats.TryGetValue("SkyboxMidday", out Material middaySky) && middaySky != null)
+                RenderSettings.skybox = middaySky;
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = HexColor("#8ED5F5");
+            RenderSettings.ambientEquatorColor = HexColor("#D8F1E2");
+            RenderSettings.ambientGroundColor = HexColor("#4A6B3E");
+            RenderSettings.fogColor = HexColor("#BFE9FF");
+            RenderSettings.fogStartDistance = 165f;
+            RenderSettings.fogEndDistance = 420f;
+            DynamicGI.UpdateEnvironment();
+            SkyGateGhibliVisuals.SetupGhibliPostProcessingAndVFX(mats);
             CreateEventSystem();
 
-            PrefabUtility.InstantiatePrefab(corePrefabs["CameraRig"]);
+            GameObject camRig = (GameObject)PrefabUtility.InstantiatePrefab(corePrefabs["CameraRig"]);
             PrefabUtility.InstantiatePrefab(corePrefabs["HUDCanvas"]);
-            PrefabUtility.InstantiatePrefab(corePrefabs["GameSystems"]);
+            GameObject sysObj = (GameObject)PrefabUtility.InstantiatePrefab(corePrefabs["GameSystems"]);
+
+            // Prebuild the Cozy Ghibli Sky Garden 4-Stage Planar Diamond (1 -> 2 -> 3 -> 1 Boss, 7 spacious islands)
+            // 100% non-crossing warm wooden bridges & neutral floral MathGates (no Safe/Risk spoiler labels).
+            GameObject layoutRoot = new GameObject("ArchipelagoLayout");
+            GameObject islandsRoot = new GameObject("Islands");
+            islandsRoot.transform.SetParent(layoutRoot.transform, false);
+            GameObject bridgesRoot = new GameObject("Bridges");
+            bridgesRoot.transform.SetParent(layoutRoot.transform, false);
+
+            float yStep = pcgConfig != null ? pcgConfig.terraceElevationStep : 2.5f;
+            float zStep = pcgConfig != null ? pcgConfig.depthForwardSpacing : 58.0f;
+            float xBranch = pcgConfig != null ? pcgConfig.branchLateralOffset : 30.0f;
+            Vector2 normSize = pcgConfig != null ? pcgConfig.normalArenaSize : new Vector2(40f, 40f);
+            Vector2 bossSize = pcgConfig != null ? pcgConfig.bossArenaSize : new Vector2(48f, 48f);
+            float d2OuterX = Mathf.Max(xBranch * 1.8f, normSize.x + 14.0f);
+
+            var specs = new (int id, int depth, int branchIndex, Vector3 pos, Vector2 size, IslandEncounterType previewType, int[] nextIds)[]
+            {
+                (0, 0,  0, new Vector3(0f,        0f,         0f),          normSize, IslandEncounterType.Skirmish,           new[] { 1, 2 }),
+                (1, 1, -1, new Vector3(-xBranch,  yStep * 1f, zStep * 1f),  normSize, IslandEncounterType.SunBeaconSanctuary, new[] { 3, 4 }),
+                (2, 1,  1, new Vector3( xBranch,  yStep * 1f, zStep * 1f),  normSize, IslandEncounterType.StormSurgeTower,    new[] { 4, 5 }),
+                (3, 2, -1, new Vector3(-d2OuterX, yStep * 2f, zStep * 2f),  normSize, IslandEncounterType.SunBeaconSanctuary, new[] { 6 }),
+                (4, 2,  0, new Vector3(0f,        yStep * 2f, zStep * 2f),  normSize, IslandEncounterType.ColossusArena,      new[] { 6 }),
+                (5, 2,  1, new Vector3( d2OuterX, yStep * 2f, zStep * 2f),  normSize, IslandEncounterType.StormSurgeTower,    new[] { 6 }),
+                (6, 3,  0, new Vector3(0f,        yStep * 3f, zStep * 3f),  bossSize, IslandEncounterType.BossSanctum,        System.Array.Empty<int>())
+            };
+
+            var islandMap = new Dictionary<int, IslandNode>();
+            GameObject slabPrefab = envPrefabs["IslandSlab"];
+            GameObject bridgePrefab = envPrefabs.ContainsKey("ArchedBridge") ? envPrefabs["ArchedBridge"] : (envPrefabs.ContainsKey("Bridge") ? envPrefabs["Bridge"] : AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Environment/ArchedStoneBridge.prefab"));
+            GameObject pillarPrefab = envPrefabs.ContainsKey("StunPillar") ? envPrefabs["StunPillar"] : AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Environment/StunPillar_Monolith.prefab");
+            GameObject barrierPrefab = gameplayPrefabs.ContainsKey("LockdownBarrier") ? gameplayPrefabs["LockdownBarrier"] : AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Gameplay/LockdownBarrier.prefab");
+            GameObject gatePrefab = gameplayPrefabs.ContainsKey("MathGateDoor") ? gameplayPrefabs["MathGateDoor"] : AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Gameplay/MathGate_Door.prefab");
+            GameObject chestPrefab = gameplayPrefabs.ContainsKey("VictoryChest") ? gameplayPrefabs["VictoryChest"] : AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Gameplay/VictoryChest.prefab");
+
+            GameObject[] backdropPool =
+            {
+                envPrefabs.ContainsKey("BackdropWindmill") ? envPrefabs["BackdropWindmill"] : null,
+                envPrefabs.ContainsKey("BackdropFountain") ? envPrefabs["BackdropFountain"] : null,
+                envPrefabs.ContainsKey("BackdropArch") ? envPrefabs["BackdropArch"] : null,
+                envPrefabs.ContainsKey("BackdropTree") ? envPrefabs["BackdropTree"] : null
+            };
+            int triggerLayer = LayerMask.NameToLayer("TriggerZone");
+            int backLayer = LayerMask.NameToLayer("BackgroundProp");
+
+            Vector3[][] staticPillarOffsets =
+            {
+                new[] { new Vector3(-8.5f, 0f, 5.5f), new Vector3(8.5f, 0f, 5.5f) },
+                new[] { new Vector3(-9.5f, 0f, 5.5f), new Vector3(9.2f, 0f, 2.5f), new Vector3(0f, 0f, 9.5f) },
+                new[] { new Vector3(-11.0f, 0f, -3.5f), new Vector3(11.0f, 0f, -3.5f), new Vector3(-10.0f, 0f, 9.5f), new Vector3(10.0f, 0f, 9.5f) }
+            };
+
+            foreach (var sp in specs)
+            {
+                GameObject islandObj = (GameObject)PrefabUtility.InstantiatePrefab(slabPrefab, islandsRoot.transform);
+                islandObj.name = $"Island_S{sp.depth + 1}_ID{sp.id}";
+                islandObj.transform.position = sp.pos;
+
+                Transform slab = islandObj.transform.Find("PlatformSlab");
+                if (slab != null)
+                    slab.localScale = new Vector3(sp.size.x, 3.0f, sp.size.y);
+                Transform visualArch = islandObj.transform.Find("IslandVisualArch");
+                if (visualArch != null)
+                    visualArch.localScale = new Vector3(sp.size.x / 22f, 1f, sp.size.y / 22f);
+
+                GameObject entranceObj = new GameObject("EntranceSpawnPoint");
+                entranceObj.transform.SetParent(islandObj.transform, false);
+                entranceObj.transform.localPosition = new Vector3(0f, 0.1f, -sp.size.y * 0.38f);
+
+                IslandNode node = islandObj.GetComponent<IslandNode>();
+                if (node == null) node = islandObj.AddComponent<IslandNode>();
+                node.ConfigureIsland(sp.id, sp.depth, sp.previewType, sp.size, entranceObj.transform);
+                node.SetNextIslandIds(sp.nextIds);
+
+                if (barrierPrefab != null)
+                {
+                    GameObject barrier = (GameObject)PrefabUtility.InstantiatePrefab(barrierPrefab, islandObj.transform);
+                    barrier.transform.position = sp.pos + new Vector3(0f, 0.9f, sp.size.y * 0.48f);
+                    barrier.transform.localScale = new Vector3(Mathf.Max(1.0f, sp.size.x / 18f), 1f, 1f);
+                    barrier.SetActive(false);
+                    node.RegisterLockdownBarrier(barrier);
+                }
+
+                // Pre-place editable Ghibli Blossom Obelisk StunPillars inside each spacious island
+                if (pillarPrefab != null)
+                {
+                    Vector3[] offs = sp.depth >= 3
+                        ? staticPillarOffsets[2]
+                        : (sp.depth >= 2 ? staticPillarOffsets[1] : staticPillarOffsets[0]);
+                    for (int p = 0; p < offs.Length; p++)
+                    {
+                        GameObject pil = (GameObject)PrefabUtility.InstantiatePrefab(pillarPrefab, islandObj.transform);
+                        pil.name = $"StunPillar_{p + 1}";
+                        pil.transform.localPosition = offs[p];
+                        pil.transform.localRotation = Quaternion.Euler(0f, (p + sp.id) * 90f, 0f);
+                        pil.tag = "StunPillar";
+                    }
+                }
+
+                // Thematic Ghibli Sky Garden Landmarks (Azure Pond, Golden Shrine, Autumn Meadow, Ivory Boss Pavilion)
+                SkyGateGhibliVisuals.DecorateThematicGhibliIsland(sp.id, sp.size, islandObj.transform, mats);
+
+                // Pre-place VictoryChest on the final Boss island
+                if (sp.previewType == IslandEncounterType.BossSanctum && chestPrefab != null)
+                {
+                    GameObject chestObj = (GameObject)PrefabUtility.InstantiatePrefab(chestPrefab, islandObj.transform);
+                    chestObj.transform.localPosition = new Vector3(0f, 0f, sp.size.y * 0.30f);
+                    chestObj.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
+                    VictoryChest chest = chestObj.GetComponent<VictoryChest>();
+                    if (chest != null)
+                    {
+                        chest.SetUnlocked(false);
+                        node.SetVictoryChest(chest);
+                    }
+                }
+
+                // Scenic floating outer windmill/garden islets on clear exterior flanks only
+                float halfW = sp.size.x * 0.5f;
+                float halfL = sp.size.y * 0.5f;
+                float outerX = halfW + 13.5f;
+                if (sp.branchIndex < 0 || sp.id == 0 || sp.id == 6)
+                    SpawnEditableSceneBackdrop(backdropPool[(sp.id) % backdropPool.Length], islandObj.transform, sp.pos + new Vector3(-outerX, -1.2f, halfL * 0.32f), 90f, backLayer);
+                if (sp.branchIndex > 0 || sp.id == 0 || sp.id == 6)
+                    SpawnEditableSceneBackdrop(backdropPool[(sp.id + 1) % backdropPool.Length], islandObj.transform, sp.pos + new Vector3(outerX, -0.8f, halfL * 0.32f), -90f, backLayer);
+
+                GameObject zoneObj = new GameObject("RoomZoneTrigger");
+                zoneObj.tag = "RoomZone";
+                if (triggerLayer >= 0) zoneObj.layer = triggerLayer;
+                zoneObj.transform.SetParent(islandObj.transform, false);
+                zoneObj.transform.localPosition = new Vector3(0f, 1.5f, 0f);
+                BoxCollider box = zoneObj.AddComponent<BoxCollider>();
+                box.isTrigger = true;
+                box.size = new Vector3(sp.size.x * 0.86f, 4.0f, sp.size.y * 0.86f);
+                RoomController rc = zoneObj.AddComponent<RoomController>();
+                SkirmishChallenge defaultChallenge = zoneObj.AddComponent<SkirmishChallenge>();
+                rc.InitializeRoom(node, defaultChallenge);
+
+                islandMap[sp.id] = node;
+            }
+
+            // Connect 9 non-crossing warm wooden arched bridges and neutral floral MathGates
+            System.Random previewRng = new System.Random(12345);
+            foreach (var sp in specs)
+            {
+                if (sp.nextIds.Length == 0 || !islandMap.TryGetValue(sp.id, out IslandNode fromIsland))
+                    continue;
+
+                int targetA = sp.nextIds[0];
+                int targetB = sp.nextIds.Length > 1 ? sp.nextIds[1] : targetA;
+                MathGateSelector.GenerateGatePair(previewRng, targetA, targetB, 1.0f, out MathGateOptionData gateDataA, out MathGateOptionData gateDataB);
+
+                MathGateDoor doorA = null;
+                MathGateDoor doorB = null;
+
+                for (int i = 0; i < sp.nextIds.Length; i++)
+                {
+                    int toId = sp.nextIds[i];
+                    if (!islandMap.TryGetValue(toId, out IslandNode toIsland))
+                        continue;
+
+                    float xOffset = sp.nextIds.Length == 1 ? 0f : (i == 0 ? -5.8f : 5.8f);
+                    Vector3 startEdge = fromIsland.transform.position + new Vector3(xOffset, 0f, fromIsland.ArenaSize.y * 0.48f);
+
+                    float endOffsetX = 0f;
+                    if (toIsland.Depth == 3)
+                        endOffsetX = sp.branchIndex * 14.0f;
+                    else if (toIsland.Depth == 2 && toId == 4)
+                        endOffsetX = sp.branchIndex * 6.0f;
+
+                    Vector3 endEdge = toIsland.transform.position + new Vector3(endOffsetX, 0f, -toIsland.ArenaSize.y * 0.48f);
+                    SpawnEditableBridge(bridgePrefab, bridgesRoot.transform, $"Bridge_{sp.id}_to_{toIsland.IslandId}", startEdge, endEdge);
+
+                    if (gatePrefab != null)
+                    {
+                        Vector3 gateDir = endEdge - startEdge;
+                        gateDir.y = 0f;
+                        Quaternion gateRot = gateDir.sqrMagnitude > 0.01f ? Quaternion.LookRotation(gateDir.normalized, Vector3.up) : Quaternion.identity;
+
+                        if (sp.nextIds.Length == 1)
+                        {
+                            Vector3 right = gateRot * Vector3.right;
+                            Vector3 basePos = startEdge + gateDir.normalized * 0.8f;
+                            for (int g = 0; g < 2; g++)
+                            {
+                                Vector3 gPos = basePos + right * (g == 0 ? -2.75f : 2.75f);
+                                GameObject gateObj = (GameObject)PrefabUtility.InstantiatePrefab(gatePrefab, fromIsland.transform);
+                                gateObj.name = $"MathGate_{sp.id}_to_{toIsland.IslandId}_P{g + 1}";
+                                gateObj.transform.SetPositionAndRotation(gPos, gateRot);
+                                MathGateDoor door = gateObj.GetComponent<MathGateDoor>();
+                                if (door != null)
+                                {
+                                    door.ConfigureGate(g == 0 ? gateDataA : gateDataB, null, false);
+                                    fromIsland.RegisterMathGateDoor(door);
+                                    if (g == 0) doorA = door;
+                                    else doorB = door;
+                                }
+                            }
+                        }
+                        else
+                        {
+                            Vector3 gatePos = startEdge + gateDir.normalized * 1.1f;
+                            GameObject gateObj = (GameObject)PrefabUtility.InstantiatePrefab(gatePrefab, fromIsland.transform);
+                            gateObj.name = $"MathGate_{sp.id}_to_{toIsland.IslandId}";
+                            gateObj.transform.SetPositionAndRotation(gatePos, gateRot);
+                            MathGateDoor door = gateObj.GetComponent<MathGateDoor>();
+                            if (door != null)
+                            {
+                                door.ConfigureGate(i == 0 ? gateDataA : gateDataB, null, false);
+                                fromIsland.RegisterMathGateDoor(door);
+                                if (i == 0) doorA = door;
+                                else if (i == 1) doorB = door;
+                            }
+                        }
+                    }
+                }
+
+                if (doorA != null && doorB != null)
+                {
+                    doorA.SetPartnerDoor(doorB);
+                    doorB.SetPartnerDoor(doorA);
+                }
+            }
+
+            // Place Sky Mage Hero on Stage 1 entrance and frame CameraRig cleanly for Edit Mode preview
+            if (corePrefabs.TryGetValue("Player", out GameObject pPrefab) && pPrefab != null && islandMap.TryGetValue(0, out IslandNode startIsland))
+            {
+                GameObject playerObj = (GameObject)PrefabUtility.InstantiatePrefab(pPrefab);
+                playerObj.transform.position = startIsland.EntranceSpawnPoint.position + Vector3.up * 0.15f;
+                playerObj.transform.rotation = Quaternion.identity;
+
+                ThirdPersonCamera tpc = camRig.GetComponent<ThirdPersonCamera>();
+                if (tpc != null) tpc.SetFollowTarget(playerObj.transform);
+                camRig.transform.position = new Vector3(0f, 7.6f, -26.5f);
+                camRig.transform.rotation = Quaternion.Euler(21f, 0f, 0f);
+            }
+
+            RuntimeNavMeshBuilder nav = sysObj != null ? sysObj.GetComponent<RuntimeNavMeshBuilder>() : null;
+            if (nav != null)
+                nav.RebuildNavMesh();
 
             EditorSceneManager.SaveScene(scene, "Assets/Scenes/Gameplay.unity");
+        }
+
+        private static void SpawnEditableSceneBackdrop(GameObject prefab, Transform parent, Vector3 worldPos, float yaw, int backLayer)
+        {
+            if (prefab == null) return;
+            GameObject go = (GameObject)PrefabUtility.InstantiatePrefab(prefab, parent);
+            go.transform.position = worldPos;
+            go.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+            if (backLayer >= 0)
+            {
+                go.layer = backLayer;
+                foreach (Transform t in go.GetComponentsInChildren<Transform>(true))
+                    t.gameObject.layer = backLayer;
+            }
+        }
+
+        private static void SpawnEditableBridge(GameObject bridgePrefab, Transform parent, string bridgeName, Vector3 startEdge, Vector3 endEdge)
+        {
+            Vector3 delta = endEdge - startEdge;
+            float length = delta.magnitude;
+            if (length < 0.5f) return;
+
+            Vector3 midPoint = (startEdge + endEdge) * 0.5f;
+            Quaternion rotation = Quaternion.LookRotation(delta.normalized, Vector3.up);
+
+            GameObject bridgeObj = bridgePrefab != null
+                ? (GameObject)PrefabUtility.InstantiatePrefab(bridgePrefab, parent)
+                : GameObject.CreatePrimitive(PrimitiveType.Cube);
+            bridgeObj.name = bridgeName;
+            bridgeObj.transform.SetParent(parent, false);
+            bridgeObj.transform.SetPositionAndRotation(midPoint, rotation);
+
+            int groundLayer = LayerMask.NameToLayer("Ground");
+            if (groundLayer >= 0) bridgeObj.layer = groundLayer;
+
+            Transform deckCollider = bridgeObj.transform.Find("BridgeDeckCollider");
+            Transform tileTemplate = bridgeObj.transform.Find("BridgeTileTemplate");
+            if (deckCollider != null)
+            {
+                deckCollider.localScale = new Vector3(4.2f, 0.45f, length + 1.4f);
+                if (tileTemplate != null)
+                {
+                    float spanStep = 3.8f;
+                    int spanCount = Mathf.Max(2, Mathf.CeilToInt((length + 0.8f) / spanStep));
+                    float actualStep = (length + 0.8f) / spanCount;
+                    float startZ = -actualStep * (spanCount - 1) * 0.5f;
+
+                    for (int s = 0; s < spanCount; s++)
+                    {
+                        GameObject span = Object.Instantiate(tileTemplate.gameObject, bridgeObj.transform, false);
+                        span.name = $"BridgeSpan_{s}";
+                        span.SetActive(true);
+                        span.transform.localPosition = new Vector3(0f, 0f, startZ + s * actualStep);
+                        span.transform.localRotation = Quaternion.identity;
+                        span.transform.localScale = new Vector3(1f, 1f, actualStep / 3.9f);
+                    }
+                    tileTemplate.gameObject.SetActive(false);
+                }
+            }
+            else
+            {
+                bridgeObj.transform.localScale = new Vector3(4.2f, 0.45f, length + 1.2f);
+            }
         }
 
         private static void CreateCombatSandboxScene(
@@ -2653,6 +2758,8 @@ namespace SkyGate.EditorTools
         {
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             SetupDaylightAtmosphere(mats);
+            RenderSettings.fogStartDistance = 125f;
+            RenderSettings.fogEndDistance = 320f;
             CreateEventSystem();
 
             GameObject camRig = (GameObject)PrefabUtility.InstantiatePrefab(corePrefabs["CameraRig"]);
@@ -2718,6 +2825,8 @@ namespace SkyGate.EditorTools
         {
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             SetupDaylightAtmosphere(mats);
+            RenderSettings.fogStartDistance = 125f;
+            RenderSettings.fogEndDistance = 320f;
             CreateEventSystem();
 
             GameObject camObj = (GameObject)PrefabUtility.InstantiatePrefab(corePrefabs["CameraRig"]);

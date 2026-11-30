@@ -22,6 +22,12 @@ namespace SkyGate.World.Interactables
         public void SetUnlocked(bool unlocked)
         {
             isUnlocked = unlocked;
+            if (!unlocked)
+            {
+                isOpened = false;
+                if (lidTransform != null)
+                    lidTransform.localRotation = Quaternion.identity;
+            }
             RefreshVisuals();
         }
 

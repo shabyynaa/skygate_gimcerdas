@@ -26,8 +26,10 @@ namespace SkyGate.Player
         [SerializeField] private bool hasStaticDash;
 
         private HealthComponent health;
+        private PlayerSpiritSquad spiritSquad;
 
         public HealthComponent Health => health;
+        public int SpiritCount => spiritSquad != null ? spiritSquad.SpiritCount : 1;
         public float ATK => currentATK;
         public float DamageReduction => damageReduction;
         public float MoveSpeedMultiplier => moveSpeedMultiplier;
@@ -43,6 +45,7 @@ namespace SkyGate.Player
         private void Awake()
         {
             health = GetComponent<HealthComponent>();
+            spiritSquad = GetComponent<PlayerSpiritSquad>();
         }
 
         private void OnEnable()
@@ -81,6 +84,9 @@ namespace SkyGate.Player
 
             if (health == null) health = GetComponent<HealthComponent>();
             health.Initialize(baseMaxHP, 0f, damageReduction);
+
+            if (spiritSquad == null) spiritSquad = GetComponent<PlayerSpiritSquad>();
+            if (spiritSquad != null) spiritSquad.ResetForNewRun();
 
             GameEvents.RaisePlayerLivesChanged(currentLives);
             BroadcastFullStats();
@@ -145,6 +151,16 @@ namespace SkyGate.Player
                 case MathGateEffectType.AttackSpeedPercent:
                     float factor = mod.value >= 0f ? (1f - mod.value) : (1f + Mathf.Abs(mod.value));
                     attackCooldownMultiplier = Mathf.Clamp(attackCooldownMultiplier * factor, 0.55f, 1.40f);
+                    break;
+
+                case MathGateEffectType.AddSpirits:
+                    if (spiritSquad == null) spiritSquad = GetComponent<PlayerSpiritSquad>();
+                    if (spiritSquad != null) spiritSquad.AddSpirits(Mathf.RoundToInt(mod.value));
+                    break;
+
+                case MathGateEffectType.MultiplySpirits:
+                    if (spiritSquad == null) spiritSquad = GetComponent<PlayerSpiritSquad>();
+                    if (spiritSquad != null) spiritSquad.MultiplySpirits(mod.value);
                     break;
 
                 default:

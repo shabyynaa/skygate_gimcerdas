@@ -26,11 +26,13 @@ namespace SkyGate.World
 
         [Header("Anchors & Zones")]
         [SerializeField] private Transform entranceSpawnPoint;
+        [SerializeField] private List<int> nextIslandIds = new List<int>();
         [SerializeField] private List<Transform> exitBridgeAnchors = new List<Transform>();
         [SerializeField] private List<GameObject> lockdownBarriers = new List<GameObject>();
         [SerializeField] private List<MathGateDoor> mathGateDoors = new List<MathGateDoor>();
 
         [Header("Spawned Content")]
+        [SerializeField] private Transform dynamicContentRoot;
         [SerializeField] private List<EnemyBrain> spawnedEnemies = new List<EnemyBrain>();
         [SerializeField] private List<SunBeacon> sunBeacons = new List<SunBeacon>();
         [SerializeField] private List<RuneAnchor> runeAnchors = new List<RuneAnchor>();
@@ -42,6 +44,7 @@ namespace SkyGate.World
         public int Depth => depth;
         public IslandEncounterType EncounterType => encounterType;
         public Vector2 ArenaSize => arenaSize;
+        public List<int> NextIslandIds => nextIslandIds;
 
         public Bounds RoomBounds => new Bounds(
             transform.position + new Vector3(0f, 2f, 0f),
@@ -67,6 +70,100 @@ namespace SkyGate.World
             encounterType = type;
             arenaSize = size;
             entranceSpawnPoint = entrance;
+        }
+
+        public void SetEncounterType(IslandEncounterType type)
+        {
+            encounterType = type;
+        }
+
+        public void SetNextIslandIds(IEnumerable<int> ids)
+        {
+            nextIslandIds.Clear();
+            if (ids == null) return;
+            foreach (int id in ids)
+            {
+                if (!nextIslandIds.Contains(id))
+                    nextIslandIds.Add(id);
+            }
+        }
+
+        public Transform GetOrCreateDynamicContentRoot()
+        {
+            if (dynamicContentRoot == null)
+            {
+                Transform existing = transform.Find("_PCG_DynamicContent");
+                if (existing != null)
+                {
+                    dynamicContentRoot = existing;
+                }
+                else
+                {
+                    GameObject root = new GameObject("_PCG_DynamicContent");
+                    root.transform.SetParent(transform, false);
+                    dynamicContentRoot = root.transform;
+                }
+            }
+            return dynamicContentRoot;
+        }
+
+        /// <summary>
+        /// Clears only runtime PCG-generated enemies/objectives/heal-orbs between runs
+        /// while preserving the editable scene layout (platform, pillars, bridges, gates, backdrops).
+        /// </summary>
+        public void ClearDynamicContent()
+        {
+            for (int i = 0; i < spawnedEnemies.Count; i++)
+                DeactivateAndDestroy(spawnedEnemies[i] != null ? spawnedEnemies[i].gameObject : null);
+            spawnedEnemies.Clear();
+
+            for (int i = 0; i < sunBeacons.Count; i++)
+                DeactivateAndDestroy(sunBeacons[i] != null ? sunBeacons[i].gameObject : null);
+            sunBeacons.Clear();
+
+            for (int i = 0; i < runeAnchors.Count; i++)
+                DeactivateAndDestroy(runeAnchors[i] != null ? runeAnchors[i].gameObject : null);
+            runeAnchors.Clear();
+
+            for (int i = 0; i < stormCrystals.Count; i++)
+                DeactivateAndDestroy(stormCrystals[i] != null ? stormCrystals[i].gameObject : null);
+            stormCrystals.Clear();
+
+            for (int i = 0; i < healOrbs.Count; i++)
+                DeactivateAndDestroy(healOrbs[i] != null ? healOrbs[i].gameObject : null);
+            healOrbs.Clear();
+
+            if (dynamicContentRoot != null)
+            {
+                for (int i = dynamicContentRoot.childCount - 1; i >= 0; i--)
+                {
+                    GameObject child = dynamicContentRoot.GetChild(i).gameObject;
+                    if (victoryChest != null && child == victoryChest.gameObject)
+                    {
+                        // VictoryChest spawned by PCG gets cleared with dynamic root
+                        victoryChest = null;
+                    }
+                    DeactivateAndDestroy(child);
+                }
+            }
+
+            if (victoryChest != null)
+            {
+                victoryChest.SetUnlocked(false);
+            }
+
+            SetLockdownBarriersActive(false);
+            SetExitGatesUnlocked(false);
+        }
+
+        private static void DeactivateAndDestroy(GameObject go)
+        {
+            if (go == null) return;
+            go.SetActive(false);
+            if (Application.isPlaying)
+                Destroy(go);
+            else
+                DestroyImmediate(go);
         }
 
         public void RegisterSpawnedEnemy(EnemyBrain enemy)

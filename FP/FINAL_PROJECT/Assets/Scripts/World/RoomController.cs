@@ -57,9 +57,19 @@ namespace SkyGate.World
             ActivateRoomEncounter();
         }
 
-        public void ActivateRoomEncounter()
+        public void ActivateRoomEncounter(Transform playerOverride = null)
         {
             if (hasEntered || isCleared || islandNode == null) return;
+
+            if (playerOverride != null)
+            {
+                cachedPlayer = playerOverride;
+            }
+            else if (cachedPlayer == null)
+            {
+                GameObject playerObj = GameObject.FindGameObjectWithTag("Player");
+                if (playerObj != null) cachedPlayer = playerObj.transform;
+            }
 
             hasEntered = true;
             roomStartTime = Time.time;

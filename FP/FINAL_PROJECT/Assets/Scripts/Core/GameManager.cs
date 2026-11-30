@@ -127,6 +127,7 @@ namespace SkyGate.Core
                 Transform spawnAnchor = startIsland.EntranceSpawnPoint;
                 Vector3 startPos = spawnAnchor != null ? spawnAnchor.position : startIsland.transform.position;
                 playerInstance.ReviveAndTeleport(startPos + Vector3.up * 0.15f, Quaternion.identity);
+                Physics.SyncTransforms();
             }
 
             if (checkpointManager != null && playerInstance != null)
@@ -140,6 +141,16 @@ namespace SkyGate.Core
             }
 
             GameEvents.RaiseRunStarted(activeRunSeed, enableAdaptiveDDA);
+
+            // Activate Stage 1 immediately after RunStarted so HUD, Telemetry, and Challenges engage even on New Random Seed
+            if (startIsland != null && playerInstance != null)
+            {
+                RoomController startRoom = startIsland.GetComponentInChildren<RoomController>();
+                if (startRoom != null && !startRoom.HasEntered)
+                {
+                    startRoom.ActivateRoomEncounter(playerInstance.transform);
+                }
+            }
         }
 
         public void RestartWithSameSeed()

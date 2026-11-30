@@ -3,8 +3,9 @@ using UnityEngine;
 namespace SkyGate.MathGate
 {
     /// <summary>
-    /// Generates balanced, honest paired MathGate options (Safe Gate A vs High-Risk Gate B)
-    /// using a deterministic System.Random instance and optional DDA support bias.
+    /// Generates balanced, honest paired MathGate options with NO "SAFE" or "RISK" labels,
+    /// shuffling left/right placement so the player reads the math & decides freely!
+    /// Includes Orbital Sky Spirit multipliers (+1/+2/x2 SPIRITS) alongside stat modifiers.
     /// </summary>
     public static class MathGateSelector
     {
@@ -13,183 +14,112 @@ namespace SkyGate.MathGate
             int targetIslandA,
             int targetIslandB,
             float ddaMultiplier,
-            out MathGateOptionData safeGateA,
-            out MathGateOptionData riskyGateB)
+            out MathGateOptionData gateOptionA,
+            out MathGateOptionData gateOptionB)
         {
-            // When player is struggling (ddaMultiplier < 0.95), slightly boost Safe Gate healing (GDD Section 9.3)
             float healBonus = ddaMultiplier < 0.95f ? 10f : 0f;
 
-            int safeRoll = rng != null ? rng.Next(0, 4) : 0;
-            switch (safeRoll)
+            // Pool 1: Additive / Steady growth options
+            MathGateOptionData steadyOpt;
+            int roll1 = rng != null ? rng.Next(0, 4) : 0;
+            switch (roll1)
             {
                 case 0:
-                    safeGateA = new MathGateOptionData
+                    steadyOpt = new MathGateOptionData
                     {
-                        gateTitle = "GATE A [SAFE]",
+                        gateTitle = "SKY GATE",
                         isHighRisk = false,
-                        targetIslandId = targetIslandA,
-                        positiveModifier = new MathGateModifier
-                        {
-                            effectType = MathGateEffectType.HealHP,
-                            value = 25f + healBonus,
-                            allowOverhealShield = true
-                        },
-                        negativeModifier = new MathGateModifier
-                        {
-                            effectType = MathGateEffectType.None,
-                            value = 0f
-                        }
+                        positiveModifier = new MathGateModifier { effectType = MathGateEffectType.AddSpirits, value = 1f },
+                        negativeModifier = new MathGateModifier { effectType = MathGateEffectType.HealHP, value = 20f + healBonus, allowOverhealShield = true }
                     };
                     break;
 
                 case 1:
-                    safeGateA = new MathGateOptionData
+                    steadyOpt = new MathGateOptionData
                     {
-                        gateTitle = "GATE A [SAFE]",
+                        gateTitle = "SKY GATE",
                         isHighRisk = false,
-                        targetIslandId = targetIslandA,
-                        positiveModifier = new MathGateModifier
-                        {
-                            effectType = MathGateEffectType.MaxHPFlat,
-                            value = 15f + healBonus * 0.5f,
-                            allowOverhealShield = false
-                        },
-                        negativeModifier = new MathGateModifier
-                        {
-                            effectType = MathGateEffectType.None,
-                            value = 0f
-                        }
+                        positiveModifier = new MathGateModifier { effectType = MathGateEffectType.AddSpirits, value = 2f },
+                        negativeModifier = new MathGateModifier { effectType = MathGateEffectType.None, value = 0f }
                     };
                     break;
 
                 case 2:
-                    safeGateA = new MathGateOptionData
+                    steadyOpt = new MathGateOptionData
                     {
-                        gateTitle = "GATE A [SAFE]",
+                        gateTitle = "SKY GATE",
                         isHighRisk = false,
-                        targetIslandId = targetIslandA,
-                        positiveModifier = new MathGateModifier
-                        {
-                            effectType = MathGateEffectType.DamageFlat,
-                            value = 3f,
-                            allowOverhealShield = false
-                        },
-                        negativeModifier = new MathGateModifier
-                        {
-                            effectType = MathGateEffectType.None,
-                            value = 0f
-                        }
+                        positiveModifier = new MathGateModifier { effectType = MathGateEffectType.MaxHPFlat, value = 20f + healBonus * 0.5f },
+                        negativeModifier = new MathGateModifier { effectType = MathGateEffectType.DamageFlat, value = 3f }
                     };
                     break;
 
                 default:
-                    safeGateA = new MathGateOptionData
+                    steadyOpt = new MathGateOptionData
                     {
-                        gateTitle = "GATE A [SAFE]",
+                        gateTitle = "SKY GATE",
                         isHighRisk = false,
-                        targetIslandId = targetIslandA,
-                        positiveModifier = new MathGateModifier
-                        {
-                            effectType = MathGateEffectType.MoveSpeedPercent,
-                            value = 0.12f,
-                            allowOverhealShield = false
-                        },
-                        negativeModifier = new MathGateModifier
-                        {
-                            effectType = MathGateEffectType.None,
-                            value = 0f
-                        }
+                        positiveModifier = new MathGateModifier { effectType = MathGateEffectType.HealHP, value = 30f + healBonus, allowOverhealShield = true },
+                        negativeModifier = new MathGateModifier { effectType = MathGateEffectType.MoveSpeedPercent, value = 0.12f }
                     };
                     break;
             }
 
-            int riskRoll = rng != null ? rng.Next(0, 4) : 0;
-            switch (riskRoll)
+            // Pool 2: High-impact Multiplier / Trade-off options
+            MathGateOptionData boldOpt;
+            int roll2 = rng != null ? rng.Next(0, 4) : 0;
+            switch (roll2)
             {
                 case 0:
-                    riskyGateB = new MathGateOptionData
+                    boldOpt = new MathGateOptionData
                     {
-                        gateTitle = "GATE B [RISK]",
+                        gateTitle = "SKY GATE",
                         isHighRisk = true,
-                        targetIslandId = targetIslandB,
-                        positiveModifier = new MathGateModifier
-                        {
-                            effectType = MathGateEffectType.DamageFlat,
-                            value = 6f,
-                            allowOverhealShield = false
-                        },
-                        negativeModifier = new MathGateModifier
-                        {
-                            effectType = MathGateEffectType.TakeFlatDamage,
-                            value = 15f,
-                            allowOverhealShield = false
-                        }
+                        positiveModifier = new MathGateModifier { effectType = MathGateEffectType.MultiplySpirits, value = 2f },
+                        negativeModifier = new MathGateModifier { effectType = MathGateEffectType.TakeFlatDamage, value = 15f }
                     };
                     break;
 
                 case 1:
-                    riskyGateB = new MathGateOptionData
+                    boldOpt = new MathGateOptionData
                     {
-                        gateTitle = "GATE B [RISK]",
+                        gateTitle = "SKY GATE",
                         isHighRisk = true,
-                        targetIslandId = targetIslandB,
-                        positiveModifier = new MathGateModifier
-                        {
-                            effectType = MathGateEffectType.AttackSpeedPercent,
-                            value = 0.25f,
-                            allowOverhealShield = false
-                        },
-                        negativeModifier = new MathGateModifier
-                        {
-                            effectType = MathGateEffectType.MaxHPFlat,
-                            value = -15f,
-                            allowOverhealShield = false
-                        }
+                        positiveModifier = new MathGateModifier { effectType = MathGateEffectType.DamageFlat, value = 7f },
+                        negativeModifier = new MathGateModifier { effectType = MathGateEffectType.TakeFlatDamage, value = 15f }
                     };
                     break;
 
                 case 2:
-                    riskyGateB = new MathGateOptionData
+                    boldOpt = new MathGateOptionData
                     {
-                        gateTitle = "GATE B [RISK]",
+                        gateTitle = "SKY GATE",
                         isHighRisk = true,
-                        targetIslandId = targetIslandB,
-                        positiveModifier = new MathGateModifier
-                        {
-                            effectType = MathGateEffectType.DamageFlat,
-                            value = 8f,
-                            allowOverhealShield = false
-                        },
-                        negativeModifier = new MathGateModifier
-                        {
-                            effectType = MathGateEffectType.MoveSpeedPercent,
-                            value = -0.08f,
-                            allowOverhealShield = false
-                        }
+                        positiveModifier = new MathGateModifier { effectType = MathGateEffectType.AttackSpeedPercent, value = 0.25f },
+                        negativeModifier = new MathGateModifier { effectType = MathGateEffectType.MaxHPFlat, value = -15f }
                     };
                     break;
 
                 default:
-                    riskyGateB = new MathGateOptionData
+                    boldOpt = new MathGateOptionData
                     {
-                        gateTitle = "GATE B [RISK]",
+                        gateTitle = "SKY GATE",
                         isHighRisk = true,
-                        targetIslandId = targetIslandB,
-                        positiveModifier = new MathGateModifier
-                        {
-                            effectType = MathGateEffectType.HealHP,
-                            value = 40f,
-                            allowOverhealShield = true
-                        },
-                        negativeModifier = new MathGateModifier
-                        {
-                            effectType = MathGateEffectType.DamageFlat,
-                            value = -2f,
-                            allowOverhealShield = false
-                        }
+                        positiveModifier = new MathGateModifier { effectType = MathGateEffectType.MultiplySpirits, value = 2f },
+                        negativeModifier = new MathGateModifier { effectType = MathGateEffectType.MoveSpeedPercent, value = -0.08f }
                     };
                     break;
             }
+
+            // Shuffle left/right order randomly so players genuinely evaluate the math themselves!
+            bool swapSides = rng != null && rng.Next(0, 2) == 1;
+            gateOptionA = swapSides ? boldOpt : steadyOpt;
+            gateOptionB = swapSides ? steadyOpt : boldOpt;
+
+            gateOptionA.gateTitle = "PORTAL I";
+            gateOptionA.targetIslandId = targetIslandA;
+            gateOptionB.gateTitle = "PORTAL II";
+            gateOptionB.targetIslandId = targetIslandB;
         }
     }
 }

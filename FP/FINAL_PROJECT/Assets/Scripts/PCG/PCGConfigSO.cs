@@ -9,16 +9,16 @@ namespace SkyGate.PCG
     {
         [Header("Step-Terrace Topology (GDD Section 2.3 & 8.1)")]
         public float terraceElevationStep = 2.5f;
-        public float depthForwardSpacing = 32.0f;
-        public float branchLateralOffset = 14.5f;
-        public Vector2 normalArenaSize = new Vector2(22f, 22f);
-        public Vector2 bossArenaSize = new Vector2(26f, 26f);
+        public float depthForwardSpacing = 58.0f;
+        public float branchLateralOffset = 30.0f;
+        public Vector2 normalArenaSize = new Vector2(40f, 40f);
+        public Vector2 bossArenaSize = new Vector2(48f, 48f);
 
         [Header("Validation Rules (GDD Section 8.3)")]
-        public float safeZoneRadius = 5.0f;
-        public float pillarMinSpacing = 3.5f;
-        public float objectiveMinSpacing = 4.5f;
-        public float enemyMinSpacing = 2.5f;
+        public float safeZoneRadius = 7.0f;
+        public float pillarMinSpacing = 5.0f;
+        public float objectiveMinSpacing = 6.5f;
+        public float enemyMinSpacing = 3.8f;
         public int maxAttemptsPerObject = 30;
 
         [Header("World & Gameplay Prefabs")]

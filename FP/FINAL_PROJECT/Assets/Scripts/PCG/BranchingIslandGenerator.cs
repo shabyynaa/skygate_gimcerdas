@@ -14,6 +14,8 @@ namespace SkyGate.PCG
         [Header("PCG Configuration")]
         [SerializeField] private PCGConfigSO config;
         [SerializeField] private Transform worldRoot;
+        [Tooltip("When true and IslandNodes already exist in the active scene, PCG preserves your editable scene layout (islands, bridges, gates, backdrops) and randomizes ONLY challenges, objectives, gate effects, and enemies.")]
+        [SerializeField] private bool preferExistingSceneLayout = true;
 
         private IslandContentSpawner contentSpawner;
         private RuntimeNavMeshBuilder navMeshBuilder;
@@ -27,8 +29,15 @@ namespace SkyGate.PCG
 
         private void Awake()
         {
-            contentSpawner = GetComponent<IslandContentSpawner>();
-            navMeshBuilder = GetComponent<RuntimeNavMeshBuilder>();
+            EnsureReferences();
+        }
+
+        private void EnsureReferences()
+        {
+            if (contentSpawner == null)
+                contentSpawner = GetComponent<IslandContentSpawner>();
+            if (navMeshBuilder == null)
+                navMeshBuilder = GetComponent<RuntimeNavMeshBuilder>();
             if (worldRoot == null)
             {
                 GameObject rootObj = new GameObject("GeneratedArchipelago");
@@ -63,7 +72,7 @@ namespace SkyGate.PCG
         /// </summary>
         public IslandNode GenerateArchipelago(int runSeed, DifficultyContext initialDdaContext)
         {
-            ClearGeneratedWorld();
+            EnsureReferences();
             if (config == null)
             {
                 Debug.LogError("[BranchingIslandGenerator] Missing PCGConfigSO!");
@@ -71,6 +80,17 @@ namespace SkyGate.PCG
             }
 
             System.Random rng = new System.Random(runSeed);
+
+            if (preferExistingSceneLayout)
+            {
+                List<IslandNode> sceneIslands = CollectSceneIslands();
+                if (sceneIslands.Count > 0)
+                {
+                    return PopulateExistingSceneLayout(sceneIslands, rng, runSeed, initialDdaContext);
+                }
+            }
+
+            ClearGeneratedWorld();
 
             // 1. Build Step-Terrace Branching Graph (Depths 0..4)
             BuildIslandGraph(rng);
@@ -150,11 +170,187 @@ namespace SkyGate.PCG
             }
         }
 
+        private List<IslandNode> CollectSceneIslands()
+        {
+            IslandNode[] found = FindObjectsByType<IslandNode>();
+            List<IslandNode> list = new List<IslandNode>(found.Length);
+            for (int i = 0; i < found.Length; i++)
+            {
+                IslandNode node = found[i];
+                if (node == null || !node.gameObject.scene.IsValid()) continue;
+                list.Add(node);
+            }
+
+            list.Sort((a, b) =>
+            {
+                int depthCmp = a.Depth.CompareTo(b.Depth);
+                return depthCmp != 0 ? depthCmp : a.IslandId.CompareTo(b.IslandId);
+            });
+            return list;
+        }
+
+        private IslandNode PopulateExistingSceneLayout(
+            List<IslandNode> sceneIslands,
+            System.Random rng,
+            int runSeed,
+            DifficultyContext initialDdaContext)
+        {
+            graphNodes.Clear();
+            spawnedIslands.Clear();
+            spawnedBridges.Clear();
+            spawnedIslands.AddRange(sceneIslands);
+
+            int maxDepth = 0;
+            for (int i = 0; i < sceneIslands.Count; i++)
+            {
+                if (sceneIslands[i].Depth > maxDepth)
+                    maxDepth = sceneIslands[i].Depth;
+            }
+
+            // Group scene islands by Depth so sibling branches never share identical challenges
+            Dictionary<int, List<IslandNode>> byDepth = new Dictionary<int, List<IslandNode>>();
+            for (int i = 0; i < sceneIslands.Count; i++)
+            {
+                IslandNode node = sceneIslands[i];
+                if (!byDepth.TryGetValue(node.Depth, out List<IslandNode> bucket))
+                {
+                    bucket = new List<IslandNode>();
+                    byDepth[node.Depth] = bucket;
+                }
+                bucket.Add(node);
+            }
+
+            IslandEncounterType[] challengePool =
+            {
+                IslandEncounterType.Skirmish,
+                IslandEncounterType.SunBeaconSanctuary,
+                IslandEncounterType.StormSurgeTower,
+                IslandEncounterType.ColossusArena
+            };
+
+            IslandEncounterType stage0Challenge = challengePool[rng.Next(0, challengePool.Length)];
+
+            foreach (var kv in byDepth)
+            {
+                int depth = kv.Key;
+                List<IslandNode> nodesAtDepth = kv.Value;
+
+                if (maxDepth > 0 && depth == maxDepth)
+                {
+                    for (int i = 0; i < nodesAtDepth.Count; i++)
+                        nodesAtDepth[i].SetEncounterType(IslandEncounterType.BossSanctum);
+                    continue;
+                }
+
+                if (depth == 0)
+                {
+                    for (int i = 0; i < nodesAtDepth.Count; i++)
+                    {
+                        IslandEncounterType pick = i == 0 ? stage0Challenge : challengePool[rng.Next(0, challengePool.Length)];
+                        nodesAtDepth[i].SetEncounterType(pick);
+                    }
+                    continue;
+                }
+
+                // Depth 1..3: pick distinct challenge types across sibling branches (Left != Right)
+                List<IslandEncounterType> shuffled = new List<IslandEncounterType>(challengePool);
+                for (int s = shuffled.Count - 1; s > 0; s--)
+                {
+                    int swapIdx = rng.Next(0, s + 1);
+                    (shuffled[s], shuffled[swapIdx]) = (shuffled[swapIdx], shuffled[s]);
+                }
+
+                if (depth == 1 && shuffled.Count > 2 && shuffled[0] == stage0Challenge)
+                {
+                    // Avoid repeating Stage 1's exact challenge immediately on the first branch
+                    (shuffled[0], shuffled[shuffled.Count - 1]) = (shuffled[shuffled.Count - 1], shuffled[0]);
+                }
+
+                for (int i = 0; i < nodesAtDepth.Count; i++)
+                {
+                    nodesAtDepth[i].SetEncounterType(shuffled[i % shuffled.Count]);
+                }
+            }
+
+            // Reset dynamic objects, attach randomized challenge logic, and refresh gate modifiers
+            for (int i = 0; i < sceneIslands.Count; i++)
+            {
+                IslandNode island = sceneIslands[i];
+                island.ClearDynamicContent();
+
+                RoomController rc = island.GetComponentInChildren<RoomController>();
+                if (rc != null)
+                {
+                    MonoBehaviour[] behaviors = rc.GetComponents<MonoBehaviour>();
+                    for (int b = 0; b < behaviors.Length; b++)
+                    {
+                        if (behaviors[b] != null && behaviors[b] is IRoomChallenge)
+                        {
+                            behaviors[b].enabled = false;
+                            if (Application.isPlaying)
+                                Destroy(behaviors[b]);
+                            else
+                                DestroyImmediate(behaviors[b]);
+                        }
+                    }
+
+                    IRoomChallenge newChallenge = AttachChallengeForEncounter(rc.gameObject, island.EncounterType);
+                    rc.InitializeRoom(island, newChallenge);
+                }
+
+                RefreshSceneGatesForIsland(island, rng, initialDdaContext.difficultyMultiplier);
+            }
+
+            // Bake NavMesh over the user's current scene layout before spawning enemies & objectives
+            Physics.SyncTransforms();
+            if (navMeshBuilder != null)
+                navMeshBuilder.RebuildNavMesh();
+
+            for (int i = 0; i < sceneIslands.Count; i++)
+            {
+                IslandNode island = sceneIslands[i];
+                System.Random islandRng = new System.Random(runSeed + island.IslandId * 997);
+                contentSpawner.PopulateIsland(island, config, islandRng, initialDdaContext, spawnStaticLayoutProps: false);
+            }
+
+            if (navMeshBuilder != null)
+                navMeshBuilder.RebuildNavMesh();
+
+            return sceneIslands[0];
+        }
+
+        private void RefreshSceneGatesForIsland(IslandNode island, System.Random rng, float ddaMult)
+        {
+            if (island == null || island.MathGateDoors == null || island.MathGateDoors.Count == 0)
+                return;
+
+            int targetA = island.NextIslandIds.Count > 0 ? island.NextIslandIds[0] : (island.IslandId + 1);
+            int targetB = island.NextIslandIds.Count > 1 ? island.NextIslandIds[1] : targetA;
+
+            MathGateSelector.GenerateGatePair(
+                rng,
+                targetA,
+                targetB,
+                ddaMult,
+                out MathGateOptionData safeData,
+                out MathGateOptionData riskyData
+            );
+
+            MathGateDoor doorA = island.MathGateDoors[0];
+            MathGateDoor doorB = island.MathGateDoors.Count > 1 ? island.MathGateDoors[1] : null;
+
+            if (doorA != null)
+                doorA.ConfigureGate(safeData, doorB, false);
+            if (doorB != null)
+                doorB.ConfigureGate(riskyData, doorA, false);
+        }
+
         private void BuildIslandGraph(System.Random rng)
         {
             float zStep = config.depthForwardSpacing;
             float yStep = config.terraceElevationStep;
             float xBranch = config.branchLateralOffset;
+            float d2OuterX = Mathf.Max(xBranch * 1.8f, config.normalArenaSize.x + 14.0f);
 
             IslandEncounterType[] midPool = new IslandEncounterType[]
             {
@@ -164,13 +360,24 @@ namespace SkyGate.PCG
                 IslandEncounterType.StormSurgeTower
             };
 
-            // Depth 0: Starting Island (ID 0)
+            IslandEncounterType d0Type = midPool[rng.Next(0, midPool.Length)];
+            PickDistinctPair(midPool, rng, out IslandEncounterType d1L, out IslandEncounterType d1R);
+
+            // Shuffle 3 distinct encounter types for the 3-island Stage 3 row
+            var d2List = new List<IslandEncounterType>(midPool);
+            for (int s = d2List.Count - 1; s > 0; s--)
+            {
+                int k = rng.Next(0, s + 1);
+                (d2List[s], d2List[k]) = (d2List[k], d2List[s]);
+            }
+
+            // Stage 1 (Depth 0): Start Garden Island (ID 0) -> splits to ID 1 & ID 2
             var d0 = new IslandGraphNode
             {
                 id = 0,
                 depth = 0,
                 branchIndex = 0,
-                encounterType = IslandEncounterType.StartingSkirmish,
+                encounterType = d0Type,
                 worldPosition = new Vector3(0f, 0f, 0f),
                 arenaSize = config.normalArenaSize
             };
@@ -178,92 +385,94 @@ namespace SkyGate.PCG
             d0.nextNodeIds.Add(2);
             graphNodes.Add(d0);
 
-            // Depth 1: Left (ID 1) & Right (ID 2) at Y = +2.5m
+            // Stage 2 (Depth 1): Left (ID 1) -> [3, 4] & Right (ID 2) -> [4, 5] (100% planar, 0 crossing!)
             var d1Left = new IslandGraphNode
             {
                 id = 1,
                 depth = 1,
                 branchIndex = -1,
-                encounterType = midPool[rng.Next(0, 2)],
+                encounterType = d1L,
                 worldPosition = new Vector3(-xBranch, yStep * 1f, zStep * 1f),
                 arenaSize = config.normalArenaSize
             };
             d1Left.nextNodeIds.Add(3);
+            d1Left.nextNodeIds.Add(4);
 
             var d1Right = new IslandGraphNode
             {
                 id = 2,
                 depth = 1,
                 branchIndex = 1,
-                encounterType = IslandEncounterType.SunBeaconSanctuary,
+                encounterType = d1R,
                 worldPosition = new Vector3(xBranch, yStep * 1f, zStep * 1f),
                 arenaSize = config.normalArenaSize
             };
             d1Right.nextNodeIds.Add(4);
+            d1Right.nextNodeIds.Add(5);
             graphNodes.Add(d1Left);
             graphNodes.Add(d1Right);
 
-            // Depth 2: Left (ID 3) & Right (ID 4) at Y = +5.0m
+            // Stage 3 (Depth 2): 3 Thematic Garden Islands (Left ID 3, Center ID 4, Right ID 5) -> Boss ID 6
             var d2Left = new IslandGraphNode
             {
                 id = 3,
                 depth = 2,
                 branchIndex = -1,
-                encounterType = IslandEncounterType.ColossusArena,
-                worldPosition = new Vector3(-xBranch, yStep * 2f, zStep * 2f),
+                encounterType = d2List[0],
+                worldPosition = new Vector3(-d2OuterX, yStep * 2f, zStep * 2f),
                 arenaSize = config.normalArenaSize
             };
-            d2Left.nextNodeIds.Add(5);
+            d2Left.nextNodeIds.Add(6);
 
-            var d2Right = new IslandGraphNode
+            var d2Center = new IslandGraphNode
             {
                 id = 4,
                 depth = 2,
+                branchIndex = 0,
+                encounterType = d2List[1],
+                worldPosition = new Vector3(0f, yStep * 2f, zStep * 2f),
+                arenaSize = config.normalArenaSize
+            };
+            d2Center.nextNodeIds.Add(6);
+
+            var d2Right = new IslandGraphNode
+            {
+                id = 5,
+                depth = 2,
                 branchIndex = 1,
-                encounterType = IslandEncounterType.StormSurgeTower,
-                worldPosition = new Vector3(xBranch, yStep * 2f, zStep * 2f),
+                encounterType = d2List[2],
+                worldPosition = new Vector3(d2OuterX, yStep * 2f, zStep * 2f),
                 arenaSize = config.normalArenaSize
             };
             d2Right.nextNodeIds.Add(6);
             graphNodes.Add(d2Left);
+            graphNodes.Add(d2Center);
             graphNodes.Add(d2Right);
 
-            // Depth 3: Left (ID 5) & Right (ID 6) at Y = +7.5m
-            var d3Left = new IslandGraphNode
-            {
-                id = 5,
-                depth = 3,
-                branchIndex = -1,
-                encounterType = midPool[rng.Next(0, midPool.Length)],
-                worldPosition = new Vector3(-xBranch * 0.75f, yStep * 3f, zStep * 3f),
-                arenaSize = config.normalArenaSize
-            };
-            d3Left.nextNodeIds.Add(7);
-
-            var d3Right = new IslandGraphNode
+            // Stage 4 (Depth 3): Open-Air Celestial Blossom Boss Pavilion (ID 6)
+            var d3Boss = new IslandGraphNode
             {
                 id = 6,
                 depth = 3,
-                branchIndex = 1,
-                encounterType = IslandEncounterType.ColossusArena,
-                worldPosition = new Vector3(xBranch * 0.75f, yStep * 3f, zStep * 3f),
-                arenaSize = config.normalArenaSize
-            };
-            d3Right.nextNodeIds.Add(7);
-            graphNodes.Add(d3Left);
-            graphNodes.Add(d3Right);
-
-            // Depth 4: Sky Sanctum Boss Arena (ID 7) at Y = +10.0m
-            var d4Boss = new IslandGraphNode
-            {
-                id = 7,
-                depth = 4,
                 branchIndex = 0,
                 encounterType = IslandEncounterType.BossSanctum,
-                worldPosition = new Vector3(0f, yStep * 4f, zStep * 4f),
+                worldPosition = new Vector3(0f, yStep * 3f, zStep * 3f),
                 arenaSize = config.bossArenaSize
             };
-            graphNodes.Add(d4Boss);
+            graphNodes.Add(d3Boss);
+        }
+
+        private static void PickDistinctPair(
+            IslandEncounterType[] pool,
+            System.Random rng,
+            out IslandEncounterType left,
+            out IslandEncounterType right)
+        {
+            int idxL = rng.Next(0, pool.Length);
+            int idxR = rng.Next(0, pool.Length - 1);
+            if (idxR >= idxL) idxR++;
+            left = pool[idxL];
+            right = pool[idxR];
         }
 
         private IslandNode SpawnIslandPlatform(IslandGraphNode gNode)
@@ -305,6 +514,7 @@ namespace SkyGate.PCG
             {
                 Vector3 northBarrierPos = gNode.worldPosition + new Vector3(0f, 0.9f, gNode.arenaSize.y * 0.48f);
                 GameObject northBarrier = Instantiate(config.lockdownBarrierPrefab, northBarrierPos, Quaternion.identity, islandObj.transform);
+                northBarrier.transform.localScale = new Vector3(Mathf.Max(1.0f, gNode.arenaSize.x / 18f), 1f, 1f);
                 northBarrier.SetActive(false);
                 node.RegisterLockdownBarrier(northBarrier);
             }
@@ -353,38 +563,39 @@ namespace SkyGate.PCG
             int nextCount = fromNode.nextNodeIds.Count;
             if (nextCount == 0) return;
 
-            // Jika menuju Boss (Depth 3 ke Depth 4), kita paksa agar tetap membuat 2 jalur (Kiri & Kanan) 
-            // meskipun target ID-nya sama (ID 7), supaya jembatan dan gerbangnya jadi sepasang (kembar).
-            bool isBossTransition = (fromNode.depth == 3 && nextCount == 1);
-            int effectiveCount = isBossTransition ? 2 : nextCount;
-
             int targetA = fromNode.nextNodeIds[0];
-            int targetB = effectiveCount > 1 ? (isBossTransition ? targetA : fromNode.nextNodeIds[1]) : targetA;
+            int targetB = nextCount > 1 ? fromNode.nextNodeIds[1] : targetA;
 
             MathGateSelector.GenerateGatePair(
                 rng,
                 targetA,
                 targetB,
                 ddaMult,
-                out MathGateOptionData safeData,
-                out MathGateOptionData riskyData
+                out MathGateOptionData gateDataA,
+                out MathGateOptionData gateDataB
             );
 
             MathGateDoor doorA = null;
             MathGateDoor doorB = null;
 
-            for (int i = 0; i < effectiveCount; i++)
+            for (int i = 0; i < nextCount; i++)
             {
-                int toId = isBossTransition ? fromNode.nextNodeIds[0] : fromNode.nextNodeIds[i];
+                int toId = fromNode.nextNodeIds[i];
                 if (!lookup.TryGetValue(toId, out IslandGraphNode toNode)) continue;
 
-                // Beri jarak offset X agar kedua jembatan terpisah ke kiri dan kanan dengan rapi
-                float xOffset = (effectiveCount > 1) ? (i == 0 ? -3.5f : 3.5f) : 0f;
-
+                float xOffset = nextCount == 1 ? 0f : (i == 0 ? -5.8f : 5.8f);
                 Vector3 startEdge = fromNode.worldPosition + new Vector3(xOffset, 0f, fromNode.arenaSize.y * 0.48f);
-                Vector3 endEdge = toNode.worldPosition + new Vector3(xOffset * 0.3f, 0f, -toNode.arenaSize.y * 0.48f);
 
-                // Buat segmen jembatan fisik untuk masing-masing sisi
+                // Planar Diamond landing:
+                // - Stage 2 -> Stage 3 Center (ID 4): Left lands at -6m, Right lands at +6m (0 overlap!)
+                // - Stage 3 -> Boss (ID 6): Left lands at -14m, Center at 0m, Right at +14m (0 crossing!)
+                float endOffsetX = 0f;
+                if (toNode.depth == 3)
+                    endOffsetX = fromNode.branchIndex * 14.0f;
+                else if (toNode.depth == 2 && toNode.branchIndex == 0)
+                    endOffsetX = fromNode.branchIndex * 6.0f;
+
+                Vector3 endEdge = toNode.worldPosition + new Vector3(endOffsetX, 0f, -toNode.arenaSize.y * 0.48f);
                 SpawnBridgeSegment(startEdge, endEdge);
 
                 if (config.mathGateDoorPrefab != null)
@@ -395,17 +606,37 @@ namespace SkyGate.PCG
                         ? Quaternion.LookRotation(gateDir.normalized, Vector3.up)
                         : Quaternion.identity;
 
-                    Vector3 gatePos = startEdge + gateDir.normalized * 1.1f;
-                    GameObject gateObj = Instantiate(config.mathGateDoorPrefab, gatePos, gateRot, fromNode.spawnedIsland.transform);
-                    MathGateDoor door = gateObj.GetComponent<MathGateDoor>();
-                    if (door != null)
+                    if (nextCount == 1)
                     {
-                        bool isRiskSlot = (i == 1);
-                        door.ConfigureGate(isRiskSlot ? riskyData : safeData, null, false);
-                        fromNode.spawnedIsland.RegisterMathGateDoor(door);
-
-                        if (i == 0) doorA = door;
-                        else if (i == 1) doorB = door;
+                        // Place 2 side-by-side neutral floral gates right before the Boss bridge
+                        Vector3 right = gateRot * Vector3.right;
+                        Vector3 basePos = startEdge + gateDir.normalized * 0.8f;
+                        for (int g = 0; g < 2; g++)
+                        {
+                            Vector3 gPos = basePos + right * (g == 0 ? -2.75f : 2.75f);
+                            GameObject gateObj = Instantiate(config.mathGateDoorPrefab, gPos, gateRot, fromNode.spawnedIsland.transform);
+                            MathGateDoor door = gateObj.GetComponent<MathGateDoor>();
+                            if (door != null)
+                            {
+                                door.ConfigureGate(g == 0 ? gateDataA : gateDataB, null, false);
+                                fromNode.spawnedIsland.RegisterMathGateDoor(door);
+                                if (g == 0) doorA = door;
+                                else doorB = door;
+                            }
+                        }
+                    }
+                    else
+                    {
+                        Vector3 gatePos = startEdge + gateDir.normalized * 1.1f;
+                        GameObject gateObj = Instantiate(config.mathGateDoorPrefab, gatePos, gateRot, fromNode.spawnedIsland.transform);
+                        MathGateDoor door = gateObj.GetComponent<MathGateDoor>();
+                        if (door != null)
+                        {
+                            door.ConfigureGate(i == 0 ? gateDataA : gateDataB, null, false);
+                            fromNode.spawnedIsland.RegisterMathGateDoor(door);
+                            if (i == 0) doorA = door;
+                            else if (i == 1) doorB = door;
+                        }
                     }
                 }
             }

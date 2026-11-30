@@ -13,14 +13,14 @@ MonoBehaviour:
   m_Name: PCGConfig_Default
   m_EditorClassIdentifier: Assembly-CSharp::SkyGate.PCG.PCGConfigSO
   terraceElevationStep: 2.5
-  depthForwardSpacing: 32
-  branchLateralOffset: 14.5
-  normalArenaSize: {x: 22, y: 22}
-  bossArenaSize: {x: 26, y: 26}
-  safeZoneRadius: 5
-  pillarMinSpacing: 3.5
-  objectiveMinSpacing: 4.5
-  enemyMinSpacing: 2.5
+  depthForwardSpacing: 58
+  branchLateralOffset: 30
+  normalArenaSize: {x: 40, y: 40}
+  bossArenaSize: {x: 48, y: 48}
+  safeZoneRadius: 7
+  pillarMinSpacing: 5
+  objectiveMinSpacing: 6.5
+  enemyMinSpacing: 3.8
   maxAttemptsPerObject: 30
   islandPlatformPrefab: {fileID: 1622228026454226761, guid: 17e080654871180458e18801e586f796, type: 3}
   archedBridgePrefab: {fileID: 2999712121999582250, guid: d2e32cb83b5bdaf4b8267584b0b0ec5a, type: 3}

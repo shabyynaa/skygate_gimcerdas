@@ -13,24 +13,24 @@ MonoBehaviour:
   m_Name: MG_DefaultPresets
   m_EditorClassIdentifier: Assembly-CSharp::SkyGate.MathGate.MathGateSO
   safeOptions:
-  - gateTitle: 'GATE A [SAFE]'
+  - gateTitle: PORTAL I
     isHighRisk: 0
     targetIslandId: 0
     positiveModifier:
-      effectType: 1
-      value: 25
-      allowOverhealShield: 1
+      effectType: 15
+      value: 2
+      allowOverhealShield: 0
     negativeModifier:
       effectType: 0
       value: 0
       allowOverhealShield: 0
   riskyOptions:
-  - gateTitle: 'GATE B [RISK]'
+  - gateTitle: PORTAL II
     isHighRisk: 1
     targetIslandId: 0
     positiveModifier:
-      effectType: 2
-      value: 6
+      effectType: 16
+      value: 2
       allowOverhealShield: 0
     negativeModifier:
       effectType: 6

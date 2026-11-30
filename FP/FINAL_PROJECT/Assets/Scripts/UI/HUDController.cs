@@ -82,7 +82,9 @@ namespace SkyGate.UI
 
             if (statsLineText != null)
             {
-                statsLineText.text = $"ATK: {Mathf.RoundToInt(attackDamage)}  |  SPD: {moveSpeed:F1}  |  ASPD: {Mathf.RoundToInt(attackSpeedMult * 100f)}%";
+                var squad = FindAnyObjectByType<SkyGate.Player.PlayerSpiritSquad>();
+                int spirits = squad != null ? squad.SpiritCount : 1;
+                statsLineText.text = $"SPIRITS: {spirits}  |  ATK: {Mathf.RoundToInt(attackDamage)}  |  SPD: {moveSpeed:F1}";
             }
         }
 
@@ -92,7 +94,7 @@ namespace SkyGate.UI
             if (islandDepthText != null)
             {
                 float elev = node.Depth * 2.5f;
-                islandDepthText.text = $"DEPTH {node.Depth} / 4  (ELEVATION +{elev:F1}m)  —  {node.EncounterType.ToString().ToUpper()}";
+                islandDepthText.text = $"STAGE {node.Depth + 1} / 4  (ELEVATION +{elev:F1}m)  —  {node.EncounterType.ToString().ToUpper()}";
             }
         }
 
