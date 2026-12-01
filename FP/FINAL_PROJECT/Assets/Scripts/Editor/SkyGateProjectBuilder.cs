@@ -1281,11 +1281,15 @@ namespace SkyGate.EditorTools
                 string rimRockPath = (c % 2 == 0)
                     ? "Assets/Art/Environment/StylizedNature/FBX/Rock_Medium_1.fbx"
                     : "Assets/Art/Environment/StylizedNature/FBX/Rock_Medium_2.fbx";
-                GameObject ledgeRock = InstantiateNatureProp(rimRockPath, new Vector3(1.55f, 1.35f, 1.55f), mats, true);
+                GameObject ledgeRock = InstantiateNatureProp(rimRockPath, new Vector3(1.22f, 1.15f, 1.22f), mats, true);
                 ledgeRock.name = $"CornerCliffOutcrop_{c}";
+                ledgeRock.layer = obsLayer >= 0 ? obsLayer : 0;
                 ledgeRock.transform.SetParent(visualArch.transform, false);
-                ledgeRock.transform.localPosition = new Vector3(cx * 1.03f, -1.65f, cz * 1.03f);
+                ledgeRock.transform.localPosition = new Vector3(cx * 1.12f, -2.55f, cz * 1.12f);
                 ledgeRock.transform.localRotation = Quaternion.Euler(0f, c * 83f, 0f);
+                SphereCollider rockCol = ledgeRock.AddComponent<SphereCollider>();
+                rockCol.radius = 0.78f;
+                rockCol.center = new Vector3(0f, 0.95f, 0f);
 
                 SkyGateGhibliVisuals.BuildGardenLanternPost(
                     visualArch.transform,
@@ -1366,6 +1370,18 @@ namespace SkyGate.EditorTools
             bridgeCollider.transform.localPosition = new Vector3(0f, -0.225f, 0f);
             bridgeCollider.transform.localScale = new Vector3(4.2f, 0.45f, 4.0f);
             bridgeCollider.GetComponent<Renderer>().enabled = false;
+
+            int wallLayer = LayerMask.NameToLayer("Wall");
+            foreach (float side in new[] { -1f, 1f })
+            {
+                GameObject railCol = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                railCol.name = side < 0 ? "BridgeRailCollider_L" : "BridgeRailCollider_R";
+                railCol.layer = wallLayer >= 0 ? wallLayer : 0;
+                railCol.transform.SetParent(bridgeRoot.transform, false);
+                railCol.transform.localPosition = new Vector3(side * 2.08f, 0.58f, 0f);
+                railCol.transform.localScale = new Vector3(0.24f, 1.25f, 4.0f);
+                railCol.GetComponent<Renderer>().enabled = false;
+            }
 
             GameObject tileTemplate = new GameObject("BridgeTileTemplate");
             tileTemplate.transform.SetParent(bridgeRoot.transform, false);
@@ -2582,7 +2598,7 @@ namespace SkyGate.EditorTools
                 islandMap[sp.id] = node;
             }
 
-            // Connect 9 non-crossing warm wooden arched bridges and neutral floral MathGates
+            // Connect 12 non-crossing warm wooden arched bridges (2 bridges & 2 neutral MathGates out of EVERY non-boss island!)
             System.Random previewRng = new System.Random(12345);
             foreach (var sp in specs)
             {
@@ -2596,23 +2612,56 @@ namespace SkyGate.EditorTools
                 MathGateDoor doorA = null;
                 MathGateDoor doorB = null;
 
-                for (int i = 0; i < sp.nextIds.Length; i++)
+                // Always build 2 distinct bridges (Left Portal I & Right Portal II), including Stage 3 -> Boss!
+                int bridgeCount = sp.nextIds.Length == 1 ? 2 : sp.nextIds.Length;
+                for (int i = 0; i < bridgeCount; i++)
                 {
-                    int toId = sp.nextIds[i];
+                    int toId = sp.nextIds.Length == 1 ? sp.nextIds[0] : sp.nextIds[i];
                     if (!islandMap.TryGetValue(toId, out IslandNode toIsland))
                         continue;
 
-                    float xOffset = sp.nextIds.Length == 1 ? 0f : (i == 0 ? -5.8f : 5.8f);
-                    Vector3 startEdge = fromIsland.transform.position + new Vector3(xOffset, 0f, fromIsland.ArenaSize.y * 0.48f);
-
-                    float endOffsetX = 0f;
+                    Vector3 startEdge;
+                    Vector3 endEdge;
                     if (toIsland.Depth == 3)
-                        endOffsetX = sp.branchIndex * 14.0f;
-                    else if (toIsland.Depth == 2 && toId == 4)
-                        endOffsetX = sp.branchIndex * 6.0f;
+                    {
+                        // 6 cleanly separated, non-crossing bridges into Boss (ID 6), avoiding all corner boulders!
+                        if (sp.branchIndex < 0)
+                        {
+                            // Stage 3 Left -> Boss West & South-West (wide ~7m open sky gap between the 2 bridges!)
+                            startEdge = fromIsland.transform.position + (i == 0
+                                ? new Vector3(-6.5f, 0f, fromIsland.ArenaSize.y * 0.48f)
+                                : new Vector3( 8.5f, 0f, fromIsland.ArenaSize.y * 0.41f));
+                            endEdge = toIsland.transform.position + (i == 0
+                                ? new Vector3(-toIsland.ArenaSize.x * 0.475f, 0f, -5.5f)
+                                : new Vector3(-13.5f, 0f, -toIsland.ArenaSize.y * 0.41f));
+                        }
+                        else if (sp.branchIndex > 0)
+                        {
+                            // Stage 3 Right -> Boss South-East & East (mirror symmetric!)
+                            startEdge = fromIsland.transform.position + (i == 0
+                                ? new Vector3(-8.5f, 0f, fromIsland.ArenaSize.y * 0.41f)
+                                : new Vector3( 6.5f, 0f, fromIsland.ArenaSize.y * 0.48f));
+                            endEdge = toIsland.transform.position + (i == 0
+                                ? new Vector3( 13.5f, 0f, -toIsland.ArenaSize.y * 0.41f)
+                                : new Vector3( toIsland.ArenaSize.x * 0.475f, 0f, -5.5f));
+                        }
+                        else
+                        {
+                            // Stage 3 Center -> Boss South-Center dual parallel bridges
+                            startEdge = fromIsland.transform.position + new Vector3(i == 0 ? -5.8f : 5.8f, 0f, fromIsland.ArenaSize.y * 0.48f);
+                            endEdge = toIsland.transform.position + new Vector3(i == 0 ? -4.8f : 4.8f, 0f, -toIsland.ArenaSize.y * 0.475f);
+                        }
+                    }
+                    else
+                    {
+                        float xOffset = (i == 0) ? -5.8f : 5.8f;
+                        startEdge = fromIsland.transform.position + new Vector3(xOffset, 0f, fromIsland.ArenaSize.y * 0.48f);
+                        float endOffsetX = (toIsland.Depth == 2 && toId == 4) ? sp.branchIndex * 6.0f : 0f;
+                        endEdge = toIsland.transform.position + new Vector3(endOffsetX, 0f, -toIsland.ArenaSize.y * 0.48f);
+                    }
 
-                    Vector3 endEdge = toIsland.transform.position + new Vector3(endOffsetX, 0f, -toIsland.ArenaSize.y * 0.48f);
-                    SpawnEditableBridge(bridgePrefab, bridgesRoot.transform, $"Bridge_{sp.id}_to_{toIsland.IslandId}", startEdge, endEdge);
+                    string bSuffix = sp.nextIds.Length == 1 ? $"_P{i + 1}" : "";
+                    SpawnEditableBridge(bridgePrefab, bridgesRoot.transform, $"Bridge_{sp.id}_to_{toIsland.IslandId}{bSuffix}", startEdge, endEdge);
 
                     if (gatePrefab != null)
                     {
@@ -2620,40 +2669,17 @@ namespace SkyGate.EditorTools
                         gateDir.y = 0f;
                         Quaternion gateRot = gateDir.sqrMagnitude > 0.01f ? Quaternion.LookRotation(gateDir.normalized, Vector3.up) : Quaternion.identity;
 
-                        if (sp.nextIds.Length == 1)
+                        Vector3 gatePos = startEdge + gateDir.normalized * 1.1f;
+                        GameObject gateObj = (GameObject)PrefabUtility.InstantiatePrefab(gatePrefab, fromIsland.transform);
+                        gateObj.name = $"MathGate_{sp.id}_to_{toIsland.IslandId}{bSuffix}";
+                        gateObj.transform.SetPositionAndRotation(gatePos, gateRot);
+                        MathGateDoor door = gateObj.GetComponent<MathGateDoor>();
+                        if (door != null)
                         {
-                            Vector3 right = gateRot * Vector3.right;
-                            Vector3 basePos = startEdge + gateDir.normalized * 0.8f;
-                            for (int g = 0; g < 2; g++)
-                            {
-                                Vector3 gPos = basePos + right * (g == 0 ? -2.75f : 2.75f);
-                                GameObject gateObj = (GameObject)PrefabUtility.InstantiatePrefab(gatePrefab, fromIsland.transform);
-                                gateObj.name = $"MathGate_{sp.id}_to_{toIsland.IslandId}_P{g + 1}";
-                                gateObj.transform.SetPositionAndRotation(gPos, gateRot);
-                                MathGateDoor door = gateObj.GetComponent<MathGateDoor>();
-                                if (door != null)
-                                {
-                                    door.ConfigureGate(g == 0 ? gateDataA : gateDataB, null, false);
-                                    fromIsland.RegisterMathGateDoor(door);
-                                    if (g == 0) doorA = door;
-                                    else doorB = door;
-                                }
-                            }
-                        }
-                        else
-                        {
-                            Vector3 gatePos = startEdge + gateDir.normalized * 1.1f;
-                            GameObject gateObj = (GameObject)PrefabUtility.InstantiatePrefab(gatePrefab, fromIsland.transform);
-                            gateObj.name = $"MathGate_{sp.id}_to_{toIsland.IslandId}";
-                            gateObj.transform.SetPositionAndRotation(gatePos, gateRot);
-                            MathGateDoor door = gateObj.GetComponent<MathGateDoor>();
-                            if (door != null)
-                            {
-                                door.ConfigureGate(i == 0 ? gateDataA : gateDataB, null, false);
-                                fromIsland.RegisterMathGateDoor(door);
-                                if (i == 0) doorA = door;
-                                else if (i == 1) doorB = door;
-                            }
+                            door.ConfigureGate(i == 0 ? gateDataA : gateDataB, null, false);
+                            fromIsland.RegisterMathGateDoor(door);
+                            if (i == 0) doorA = door;
+                            else if (i == 1) doorB = door;
                         }
                     }
                 }
@@ -2719,10 +2745,14 @@ namespace SkyGate.EditorTools
             if (groundLayer >= 0) bridgeObj.layer = groundLayer;
 
             Transform deckCollider = bridgeObj.transform.Find("BridgeDeckCollider");
+            Transform railL = bridgeObj.transform.Find("BridgeRailCollider_L");
+            Transform railR = bridgeObj.transform.Find("BridgeRailCollider_R");
             Transform tileTemplate = bridgeObj.transform.Find("BridgeTileTemplate");
             if (deckCollider != null)
             {
                 deckCollider.localScale = new Vector3(4.2f, 0.45f, length + 1.4f);
+                if (railL != null) railL.localScale = new Vector3(0.24f, 1.25f, length + 0.6f);
+                if (railR != null) railR.localScale = new Vector3(0.24f, 1.25f, length + 0.6f);
                 if (tileTemplate != null)
                 {
                     float spanStep = 3.8f;

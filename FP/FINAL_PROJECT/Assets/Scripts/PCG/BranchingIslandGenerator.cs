@@ -578,24 +578,49 @@ namespace SkyGate.PCG
             MathGateDoor doorA = null;
             MathGateDoor doorB = null;
 
-            for (int i = 0; i < nextCount; i++)
+            int bridgeCount = nextCount == 1 ? 2 : nextCount;
+            for (int i = 0; i < bridgeCount; i++)
             {
-                int toId = fromNode.nextNodeIds[i];
+                int toId = nextCount == 1 ? fromNode.nextNodeIds[0] : fromNode.nextNodeIds[i];
                 if (!lookup.TryGetValue(toId, out IslandGraphNode toNode)) continue;
 
-                float xOffset = nextCount == 1 ? 0f : (i == 0 ? -5.8f : 5.8f);
-                Vector3 startEdge = fromNode.worldPosition + new Vector3(xOffset, 0f, fromNode.arenaSize.y * 0.48f);
-
-                // Planar Diamond landing:
-                // - Stage 2 -> Stage 3 Center (ID 4): Left lands at -6m, Right lands at +6m (0 overlap!)
-                // - Stage 3 -> Boss (ID 6): Left lands at -14m, Center at 0m, Right at +14m (0 crossing!)
-                float endOffsetX = 0f;
+                // Planar Diamond landing (12 non-crossing bridges total — 2 distinct bridges out of EVERY non-boss island!)
+                Vector3 startEdge;
+                Vector3 endEdge;
                 if (toNode.depth == 3)
-                    endOffsetX = fromNode.branchIndex * 14.0f;
-                else if (toNode.depth == 2 && toNode.branchIndex == 0)
-                    endOffsetX = fromNode.branchIndex * 6.0f;
+                {
+                    if (fromNode.branchIndex < 0)
+                    {
+                        startEdge = fromNode.worldPosition + (i == 0
+                            ? new Vector3(-6.5f, 0f, fromNode.arenaSize.y * 0.48f)
+                            : new Vector3( 8.5f, 0f, fromNode.arenaSize.y * 0.41f));
+                        endEdge = toNode.worldPosition + (i == 0
+                            ? new Vector3(-toNode.arenaSize.x * 0.475f, 0f, -5.5f)
+                            : new Vector3(-13.5f, 0f, -toNode.arenaSize.y * 0.41f));
+                    }
+                    else if (fromNode.branchIndex > 0)
+                    {
+                        startEdge = fromNode.worldPosition + (i == 0
+                            ? new Vector3(-8.5f, 0f, fromNode.arenaSize.y * 0.41f)
+                            : new Vector3( 6.5f, 0f, fromNode.arenaSize.y * 0.48f));
+                        endEdge = toNode.worldPosition + (i == 0
+                            ? new Vector3( 13.5f, 0f, -toNode.arenaSize.y * 0.41f)
+                            : new Vector3( toNode.arenaSize.x * 0.475f, 0f, -5.5f));
+                    }
+                    else
+                    {
+                        startEdge = fromNode.worldPosition + new Vector3(i == 0 ? -5.8f : 5.8f, 0f, fromNode.arenaSize.y * 0.48f);
+                        endEdge = toNode.worldPosition + new Vector3(i == 0 ? -4.8f : 4.8f, 0f, -toNode.arenaSize.y * 0.475f);
+                    }
+                }
+                else
+                {
+                    float xOffset = (i == 0) ? -5.8f : 5.8f;
+                    startEdge = fromNode.worldPosition + new Vector3(xOffset, 0f, fromNode.arenaSize.y * 0.48f);
+                    float endOffsetX = (toNode.depth == 2 && toNode.branchIndex == 0) ? fromNode.branchIndex * 6.0f : 0f;
+                    endEdge = toNode.worldPosition + new Vector3(endOffsetX, 0f, -toNode.arenaSize.y * 0.48f);
+                }
 
-                Vector3 endEdge = toNode.worldPosition + new Vector3(endOffsetX, 0f, -toNode.arenaSize.y * 0.48f);
                 SpawnBridgeSegment(startEdge, endEdge);
 
                 if (config.mathGateDoorPrefab != null)
@@ -606,37 +631,15 @@ namespace SkyGate.PCG
                         ? Quaternion.LookRotation(gateDir.normalized, Vector3.up)
                         : Quaternion.identity;
 
-                    if (nextCount == 1)
+                    Vector3 gatePos = startEdge + gateDir.normalized * 1.1f;
+                    GameObject gateObj = Instantiate(config.mathGateDoorPrefab, gatePos, gateRot, fromNode.spawnedIsland.transform);
+                    MathGateDoor door = gateObj.GetComponent<MathGateDoor>();
+                    if (door != null)
                     {
-                        // Place 2 side-by-side neutral floral gates right before the Boss bridge
-                        Vector3 right = gateRot * Vector3.right;
-                        Vector3 basePos = startEdge + gateDir.normalized * 0.8f;
-                        for (int g = 0; g < 2; g++)
-                        {
-                            Vector3 gPos = basePos + right * (g == 0 ? -2.75f : 2.75f);
-                            GameObject gateObj = Instantiate(config.mathGateDoorPrefab, gPos, gateRot, fromNode.spawnedIsland.transform);
-                            MathGateDoor door = gateObj.GetComponent<MathGateDoor>();
-                            if (door != null)
-                            {
-                                door.ConfigureGate(g == 0 ? gateDataA : gateDataB, null, false);
-                                fromNode.spawnedIsland.RegisterMathGateDoor(door);
-                                if (g == 0) doorA = door;
-                                else doorB = door;
-                            }
-                        }
-                    }
-                    else
-                    {
-                        Vector3 gatePos = startEdge + gateDir.normalized * 1.1f;
-                        GameObject gateObj = Instantiate(config.mathGateDoorPrefab, gatePos, gateRot, fromNode.spawnedIsland.transform);
-                        MathGateDoor door = gateObj.GetComponent<MathGateDoor>();
-                        if (door != null)
-                        {
-                            door.ConfigureGate(i == 0 ? gateDataA : gateDataB, null, false);
-                            fromNode.spawnedIsland.RegisterMathGateDoor(door);
-                            if (i == 0) doorA = door;
-                            else if (i == 1) doorB = door;
-                        }
+                        door.ConfigureGate(i == 0 ? gateDataA : gateDataB, null, false);
+                        fromNode.spawnedIsland.RegisterMathGateDoor(door);
+                        if (i == 0) doorA = door;
+                        else if (i == 1) doorB = door;
                     }
                 }
             }
@@ -673,10 +676,14 @@ namespace SkyGate.PCG
             if (groundLayer >= 0) bridgeObj.layer = groundLayer;
 
             Transform deckCollider = bridgeObj.transform.Find("BridgeDeckCollider");
+            Transform railL = bridgeObj.transform.Find("BridgeRailCollider_L");
+            Transform railR = bridgeObj.transform.Find("BridgeRailCollider_R");
             Transform tileTemplate = bridgeObj.transform.Find("BridgeTileTemplate");
             if (deckCollider != null)
             {
                 deckCollider.localScale = new Vector3(4.2f, 0.45f, length + 1.4f);
+                if (railL != null) railL.localScale = new Vector3(0.24f, 1.25f, length + 0.6f);
+                if (railR != null) railR.localScale = new Vector3(0.24f, 1.25f, length + 0.6f);
 
                 if (tileTemplate != null)
                 {

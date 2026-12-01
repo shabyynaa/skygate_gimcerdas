@@ -21,6 +21,12 @@ namespace SkyGate.EditorTools
             return ColorUtility.TryParseHtmlString(hex, out Color c) ? c : Color.white;
         }
 
+        private static int GetObstacleLayer()
+        {
+            int layer = LayerMask.NameToLayer("Obstacle");
+            return layer >= 0 ? layer : 0;
+        }
+
         private static Material MakeMat(string assetPath, Shader shader, Color color, float smoothness, Texture2D tex = null, Color? emission = null, float metallic = 0f, bool alphaClip = false)
         {
             Material mat = AssetDatabase.LoadAssetAtPath<Material>(assetPath);
@@ -343,10 +349,18 @@ namespace SkyGate.EditorTools
                     : Vector3.one * normScale;
 
                 GameObject pivot = new GameObject("GhibliPainterlyTree");
+                pivot.layer = GetObstacleLayer();
                 pivot.transform.SetParent(parent, false);
                 pivot.transform.localPosition = localPos;
                 pivot.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
                 pivot.transform.localScale = pivotScale;
+
+                // Solid trunk collider so the player & projectiles cannot walk/clip through trees (canopy stays open overhead)
+                CapsuleCollider trunkCol = pivot.AddComponent<CapsuleCollider>();
+                trunkCol.direction = 1; // Y-axis
+                trunkCol.radius = useTwisted ? 0.72f : 0.42f;
+                trunkCol.height = useTwisted ? 7.2f : 4.8f;
+                trunkCol.center = new Vector3(0f, trunkCol.height * 0.5f, 0f);
 
                 GameObject inst = (GameObject)PrefabUtility.InstantiatePrefab(src);
                 if (PrefabUtility.IsPartOfAnyPrefab(inst))
@@ -441,7 +455,14 @@ namespace SkyGate.EditorTools
             for (int r = 0; r < bankRocks.Length; r++)
             {
                 string rk = (r % 2 == 0) ? "Rock_Medium_1.fbx" : "Rock_Medium_3.fbx";
-                InstantiateStylizedNature(rk, visualArch, bankRocks[r], new Vector3(0.28f, 0.42f, 0.28f), r * 55f, mats, mats["NatureRockMossy"]);
+                GameObject rockObj = InstantiateStylizedNature(rk, visualArch, bankRocks[r], new Vector3(0.28f, 0.42f, 0.28f), r * 55f, mats, mats["NatureRockMossy"]);
+                if (rockObj != null)
+                {
+                    rockObj.layer = GetObstacleLayer();
+                    SphereCollider rCol = rockObj.AddComponent<SphereCollider>();
+                    rCol.radius = 1.30f;
+                    rCol.center = new Vector3(0f, 0.72f, 0f);
+                }
             }
 
             // 3. Dense Semi-Realistic Painterly Grass Blades, Ferns, Clovers & Watercolor Wildflowers!
@@ -626,9 +647,15 @@ namespace SkyGate.EditorTools
         public static GameObject BuildGardenLanternPost(Transform parent, Vector3 localPos, float yaw, Dictionary<string, Material> mats, bool addPointLight = false)
         {
             GameObject root = new GameObject("GardenLanternPost");
+            root.layer = GetObstacleLayer();
             root.transform.SetParent(parent, false);
             root.transform.localPosition = localPos;
             root.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
+
+            CapsuleCollider postCol = root.AddComponent<CapsuleCollider>();
+            postCol.radius = 0.16f;
+            postCol.height = 2.1f;
+            postCol.center = new Vector3(0f, 1.05f, 0f);
 
             Part(PrimitiveType.Cylinder, "PostShaft", root.transform, new Vector3(0f, 1.05f, 0f), new Vector3(0.16f, 1.05f, 0.16f), mats["WarmTimber"]);
             Part(PrimitiveType.Cube, "CrossArm", root.transform, new Vector3(0f, 2.02f, 0.30f), new Vector3(0.12f, 0.12f, 0.72f), mats["DarkTimber"]);
@@ -693,6 +720,14 @@ namespace SkyGate.EditorTools
                 // Hanging garden lantern on outer side of each pillar
                 Part(PrimitiveType.Cube, "LanternArm", arch.transform, new Vector3(x + side * 0.42f, 2.75f, 0f), new Vector3(0.55f, 0.08f, 0.08f), mats["GoldTrim"]);
                 Part(PrimitiveType.Sphere, "HangingLantern", arch.transform, new Vector3(x + side * 0.64f, 2.50f, 0f), new Vector3(0.28f, 0.34f, 0.28f), mats["GardenLantern"]);
+
+                // Solid pillar collider on each side column (center doorway stays wide open!)
+                GameObject colObj = new GameObject(side < 0 ? "ArchPillarCollider_L" : "ArchPillarCollider_R");
+                colObj.layer = GetObstacleLayer();
+                colObj.transform.SetParent(arch.transform, false);
+                colObj.transform.localPosition = new Vector3(x, 1.80f, 0f);
+                BoxCollider bc = colObj.AddComponent<BoxCollider>();
+                bc.size = new Vector3(0.76f, 3.60f, 0.76f);
             }
 
             // Curved Ivory-Marble Archway Crown made of clean stepped arch voussoirs + gold trim
@@ -1000,7 +1035,9 @@ namespace SkyGate.EditorTools
                 {
                     float sx = c < 2 ? -halfW * 0.76f : halfW * 0.76f;
                     float sz = (c % 2 == 0) ? -4.5f : 11.0f;
-                    Part(PrimitiveType.Cube, $"AmberWindCrystal_{c}", parent, new Vector3(sx, 1.45f, sz), new Vector3(0.85f, 2.85f, 0.85f), mats["AmberCrystal"], new Vector3(8f, 35f * c, 10f));
+                    GameObject cry = Part(PrimitiveType.Cube, $"AmberWindCrystal_{c}", parent, new Vector3(sx, 1.45f, sz), new Vector3(0.85f, 2.85f, 0.85f), mats["AmberCrystal"], new Vector3(8f, 35f * c, 10f));
+                    cry.layer = GetObstacleLayer();
+                    cry.AddComponent<BoxCollider>();
                 }
             }
             else if (islandId == 6)
@@ -1021,6 +1058,14 @@ namespace SkyGate.EditorTools
                     Part(PrimitiveType.Cube, $"PavilionBase_{i}", pav.transform, new Vector3(cx, 0.35f, cz), new Vector3(1.45f, 0.70f, 1.45f), mats["IvoryMarble"]);
                     Part(PrimitiveType.Cylinder, $"PavilionCol_{i}", pav.transform, new Vector3(cx, 4.15f, cz), new Vector3(0.95f, 3.60f, 0.95f), mats["IvoryMarble"]);
                     Part(PrimitiveType.Cylinder, $"PavilionGoldCap_{i}", pav.transform, new Vector3(cx, 7.85f, cz), new Vector3(1.28f, 0.22f, 1.28f), mats["GoldTrim"]);
+
+                    GameObject colGuard = new GameObject($"PavilionColCollider_{i}");
+                    colGuard.layer = GetObstacleLayer();
+                    colGuard.transform.SetParent(pav.transform, false);
+                    colGuard.transform.localPosition = new Vector3(cx, 4.0f, cz);
+                    CapsuleCollider cc = colGuard.AddComponent<CapsuleCollider>();
+                    cc.radius = 0.72f;
+                    cc.height = 8.0f;
                 }
 
                 // Seamless Golden & Ivory Sun Ring Crown floating gracefully above the northern pavilion arc

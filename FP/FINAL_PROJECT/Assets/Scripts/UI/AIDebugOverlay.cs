@@ -140,7 +140,7 @@ namespace SkyGate.UI
                 $"Playstyle Model: <b>{latestRecord.playstyleLabel}</b>  (Conf: {latestRecord.confidence:F2})\n" +
                 $"Difficulty Multiplier: <b>{latestRecord.difficultyMultiplier:F2}x</b>  [Clamp 0.75..1.50]\n" +
                 $"Last Policy Action: <i>{latestRecord.adaptationReason}</i>\n" +
-                $"Controls: WASD Move | LMB 3-Hit Combo | Space Dodge | E Interact | V Camera | F1 Overlay";
+                $"Controls: WASD Move | Arrows Camera | LMB 3-Hit Combo | Space Dodge | E Interact | V Zoom | F1 Overlay";
         }
     }
 }

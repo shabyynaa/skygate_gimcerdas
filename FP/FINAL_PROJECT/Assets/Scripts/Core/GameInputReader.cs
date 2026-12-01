@@ -51,6 +51,7 @@ namespace SkyGate.Core
 
         public Vector2 MoveInput { get; private set; }
         public Vector2 LookInput { get; private set; }
+        public Vector2 CameraKeyInput { get; private set; }
         public bool IsGameplayEnabled { get; private set; } = true;
 
         public event Action OnAttackPressed;
@@ -110,11 +111,6 @@ namespace SkyGate.Core
                     .With("Down", "<Keyboard>/s")
                     .With("Left", "<Keyboard>/a")
                     .With("Right", "<Keyboard>/d");
-                moveAction.AddCompositeBinding("2DVector")
-                    .With("Up", "<Keyboard>/upArrow")
-                    .With("Down", "<Keyboard>/downArrow")
-                    .With("Left", "<Keyboard>/leftArrow")
-                    .With("Right", "<Keyboard>/rightArrow");
                 moveAction.AddBinding("<Gamepad>/leftStick");
             }
 
@@ -234,34 +230,46 @@ namespace SkyGate.Core
             {
                 MoveInput = Vector2.zero;
                 LookInput = Vector2.zero;
+                CameraKeyInput = Vector2.zero;
                 return;
             }
 
-            // 1. Read WASD / Arrow Keys directly from New Input System Keyboard + InputAction fallback
+            // 1. Movement: STRICTLY WASD (+ Gamepad Left Stick). Arrow keys are reserved for Camera!
             Vector2 move = Vector2.zero;
             if (kb != null)
             {
-                if (kb.wKey.isPressed || kb.upArrowKey.isPressed) move.y += 1f;
-                if (kb.sKey.isPressed || kb.downArrowKey.isPressed) move.y -= 1f;
-                if (kb.dKey.isPressed || kb.rightArrowKey.isPressed) move.x += 1f;
-                if (kb.aKey.isPressed || kb.leftArrowKey.isPressed) move.x -= 1f;
+                if (kb.wKey.isPressed) move.y += 1f;
+                if (kb.sKey.isPressed) move.y -= 1f;
+                if (kb.dKey.isPressed) move.x += 1f;
+                if (kb.aKey.isPressed) move.x -= 1f;
             }
-            if (move.sqrMagnitude < 0.01f && moveAction != null)
+            if (move.sqrMagnitude < 0.01f && Gamepad.current != null)
             {
-                move = moveAction.ReadValue<Vector2>();
+                Vector2 stick = Gamepad.current.leftStick.ReadValue();
+                if (stick.sqrMagnitude > 0.04f) move = stick;
             }
             MoveInput = move.sqrMagnitude > 1f ? move.normalized : move;
 
-            // 2. Read Camera Orbit (Hold Right Mouse Button + drag, or Q/C keys)
+            // 2. Camera Rotation: Arrow Keys (Left/Right = Yaw, Up/Down = Pitch) + optional Gamepad Right Stick
+            Vector2 camKey = Vector2.zero;
+            if (kb != null)
+            {
+                if (kb.rightArrowKey.isPressed) camKey.x += 1f;
+                if (kb.leftArrowKey.isPressed)  camKey.x -= 1f;
+                if (kb.upArrowKey.isPressed)    camKey.y += 1f;
+                if (kb.downArrowKey.isPressed)  camKey.y -= 1f;
+            }
+            if (camKey.sqrMagnitude < 0.01f && Gamepad.current != null)
+            {
+                Vector2 rStick = Gamepad.current.rightStick.ReadValue();
+                if (rStick.sqrMagnitude > 0.04f) camKey = rStick;
+            }
+            CameraKeyInput = camKey;
+
             Vector2 look = Vector2.zero;
             if (mouse != null && mouse.rightButton.isPressed)
             {
                 look = mouse.delta.ReadValue();
-            }
-            if (kb != null)
-            {
-                if (kb.qKey.isPressed) look.x -= 8f;
-                if (kb.cKey.isPressed) look.x += 8f;
             }
             LookInput = look;
 
@@ -295,6 +303,7 @@ namespace SkyGate.Core
             {
                 MoveInput = Vector2.zero;
                 LookInput = Vector2.zero;
+                CameraKeyInput = Vector2.zero;
                 Cursor.lockState = CursorLockMode.None;
                 Cursor.visible = true;
             }
