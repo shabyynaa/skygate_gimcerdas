@@ -2320,35 +2320,35 @@ namespace SkyGate.EditorTools
             Color cyanAccent = HexColor("#48CAE4");
 
             // Top-Left Player Vitals & Stats Panel
-            GameObject vitalsPanel = CreateAnchoredPanel(canvasRoot.transform, "VitalsPanel", new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(18f, -18f), new Vector2(440f, 138f), cardBg, cyanAccent);
+            GameObject vitalsPanel = CreateAnchoredPanel(canvasRoot.transform, "VitalsPanel", new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(18f, -18f), new Vector2(510f, 162f), cardBg, cyanAccent);
 
             if (iconHealth != null)
             {
-                Image hIcon = CreateUIImage(vitalsPanel.transform, "HealthIcon", new Vector2(30f, 30f), new Vector2(-186f, 36f), Color.white).GetComponent<Image>();
+                Image hIcon = CreateUIImage(vitalsPanel.transform, "HealthIcon", new Vector2(36f, 36f), new Vector2(-214f, 42f), Color.white).GetComponent<Image>();
                 hIcon.sprite = iconHealth;
                 hIcon.preserveAspect = true;
             }
 
-            GameObject hpBg = CreateUIImage(vitalsPanel.transform, "HPBar_BG", new Vector2(354f, 26f), new Vector2(16f, 36f), new Color(0.11f, 0.14f, 0.21f, 0.96f));
-            Image hpFill = CreateUIImage(hpBg.transform, "HPBar_Fill", new Vector2(350f, 22f), Vector2.zero, HexColor("#57CC68"), hpFillSprite).GetComponent<Image>();
+            GameObject hpBg = CreateUIImage(vitalsPanel.transform, "HPBar_BG", new Vector2(408f, 32f), new Vector2(18f, 42f), new Color(0.11f, 0.14f, 0.21f, 0.96f));
+            Image hpFill = CreateUIImage(hpBg.transform, "HPBar_Fill", new Vector2(404f, 28f), Vector2.zero, HexColor("#57CC68"), hpFillSprite).GetComponent<Image>();
             hpFill.type = Image.Type.Filled;
             hpFill.fillMethod = Image.FillMethod.Horizontal;
 
-            Image shieldFill = CreateUIImage(hpBg.transform, "ShieldBar_Fill", new Vector2(350f, 7f), new Vector2(0f, -9f), cyanAccent).GetComponent<Image>();
+            Image shieldFill = CreateUIImage(hpBg.transform, "ShieldBar_Fill", new Vector2(404f, 8f), new Vector2(0f, -11f), cyanAccent).GetComponent<Image>();
             shieldFill.type = Image.Type.Filled;
             shieldFill.fillMethod = Image.FillMethod.Horizontal;
             shieldFill.fillAmount = 0f;
 
-            TMP_Text hpText = CreateUIText(hpBg.transform, "HPValueText", new Vector2(344f, 24f), Vector2.zero, "HP: 100 / 100", 16f, Color.white);
-            TMP_Text livesText = CreateUIText(vitalsPanel.transform, "LivesText", new Vector2(390f, 26f), new Vector2(0f, 1f), "LIVES: 3 [***]", 17f, goldAccent);
+            TMP_Text hpText = CreateUIText(hpBg.transform, "HPValueText", new Vector2(396f, 28f), Vector2.zero, "HP: 100 / 100", 19f, Color.white);
+            TMP_Text livesText = CreateUIText(vitalsPanel.transform, "LivesText", new Vector2(450f, 30f), new Vector2(0f, 1f), "LIVES: 3 [***]", 20f, goldAccent);
 
             if (iconDmg != null)
             {
-                Image dIcon = CreateUIImage(vitalsPanel.transform, "DamageIcon", new Vector2(22f, 28f), new Vector2(-186f, -34f), Color.white).GetComponent<Image>();
+                Image dIcon = CreateUIImage(vitalsPanel.transform, "DamageIcon", new Vector2(26f, 34f), new Vector2(-214f, -40f), Color.white).GetComponent<Image>();
                 dIcon.sprite = iconDmg;
                 dIcon.preserveAspect = true;
             }
-            TMP_Text statsText = CreateUIText(vitalsPanel.transform, "StatsLineText", new Vector2(360f, 26f), new Vector2(14f, -34f), "SPIRITS: 1  |  ATK: 18  |  SPD: 6.5", 15f, new Color(0.90f, 0.94f, 1.0f, 1f));
+            TMP_Text statsText = CreateUIText(vitalsPanel.transform, "StatsLineText", new Vector2(416f, 30f), new Vector2(16f, -40f), "SPIRITS: 1  |  ATK: 18  |  SPD: 6.5", 18f, new Color(0.90f, 0.94f, 1.0f, 1f));
 
             // Top-Center Room Progress Banner (compact width so never overlaps right debug panel at 1280x720)
             GameObject bannerPanel = CreateAnchoredPanel(canvasRoot.transform, "ObjectiveBannerPanel", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(-30f, -18f), new Vector2(560f, 84f), cardBg, goldAccent);

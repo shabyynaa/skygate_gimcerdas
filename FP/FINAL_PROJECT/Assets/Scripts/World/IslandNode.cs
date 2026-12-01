@@ -63,6 +63,17 @@ namespace SkyGate.World
         public List<HealOrb> HealOrbs => healOrbs;
         public VictoryChest VictoryChest => victoryChest;
 
+        private void Start()
+        {
+            if (FindAnyObjectByType<SkyGate.PCG.BranchingIslandGenerator>() == null)
+            {
+                IslandPerimeterBorder border = GetComponent<IslandPerimeterBorder>();
+                if (border == null)
+                    border = gameObject.AddComponent<IslandPerimeterBorder>();
+                border.BuildPerimeterIfNeeded(this);
+            }
+        }
+
         public void ConfigureIsland(int id, int islandDepth, IslandEncounterType type, Vector2 size, Transform entrance)
         {
             islandId = id;

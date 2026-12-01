@@ -127,7 +127,11 @@ namespace SkyGate.PCG
                 SpawnBridgesAndGatesForIsland(fromNode, lookup, rng, initialDdaContext.difficultyMultiplier);
             }
 
-            // 5. Initial Runtime NavMesh Bake so NavMeshAgents have valid surfaces upon instantiation
+            // 5. Build low bush perimeter borders with colliders (leaving bridge/gate openings) & bake NavMesh
+            Physics.SyncTransforms();
+            for (int i = 0; i < spawnedIslands.Count; i++)
+                EnsurePerimeterBorder(spawnedIslands[i]);
+
             if (navMeshBuilder != null)
             {
                 navMeshBuilder.RebuildNavMesh();
@@ -301,8 +305,11 @@ namespace SkyGate.PCG
                 RefreshSceneGatesForIsland(island, rng, initialDdaContext.difficultyMultiplier);
             }
 
-            // Bake NavMesh over the user's current scene layout before spawning enemies & objectives
+            // Build low bush perimeter borders with colliders & bake NavMesh over scene layout
             Physics.SyncTransforms();
+            for (int i = 0; i < sceneIslands.Count; i++)
+                EnsurePerimeterBorder(sceneIslands[i]);
+
             if (navMeshBuilder != null)
                 navMeshBuilder.RebuildNavMesh();
 
@@ -535,6 +542,15 @@ namespace SkyGate.PCG
             rc.InitializeRoom(node, challenge);
 
             return node;
+        }
+
+        private static void EnsurePerimeterBorder(IslandNode island)
+        {
+            if (island == null) return;
+            IslandPerimeterBorder border = island.GetComponent<IslandPerimeterBorder>();
+            if (border == null)
+                border = island.gameObject.AddComponent<IslandPerimeterBorder>();
+            border.BuildPerimeterIfNeeded(island);
         }
 
         private IRoomChallenge AttachChallengeForEncounter(GameObject zoneObj, IslandEncounterType type)
