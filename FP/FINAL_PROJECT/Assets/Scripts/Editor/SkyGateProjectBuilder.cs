@@ -2189,6 +2189,16 @@ namespace SkyGate.EditorTools
             cfg.zephyrGuardianPrefab = enemyPrefabs["ZephyrGuardian"];
             cfg.zephyrGuardianArchetype = archetypes["ZephyrGuardian"];
 
+            // Seasonal foliage palettes for runtime ProceduralIslandDecorator
+            cfg.sakuraLeavesMat   = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/MAT_Ghibli_SakuraLeaves.mat");
+            cfg.goldenLeavesMat   = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/MAT_Ghibli_GoldenLeaves.mat");
+            cfg.autumnLeavesMat   = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/MAT_Ghibli_AutumnLeaves.mat");
+            cfg.emeraldLeavesMat  = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/MAT_Nature_Leaves_Lime.mat");
+            cfg.sakuraTwistedMat  = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/MAT_Ghibli_SakuraTwisted.mat");
+            cfg.goldenTwistedMat  = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/MAT_Ghibli_GoldenTwisted.mat");
+            cfg.autumnTwistedMat  = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/MAT_Ghibli_AutumnTwisted.mat");
+            cfg.emeraldTwistedMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/MAT_Nature_Leaves_TwistedGreen.mat");
+
             EditorUtility.SetDirty(cfg);
             return cfg;
         }
@@ -2315,12 +2325,14 @@ namespace SkyGate.EditorTools
             scaler.referenceResolution = new Vector2(1920f, 1080f);
             scaler.matchWidthOrHeight = 0.5f;
 
-            Color cardBg = new Color(0.06f, 0.09f, 0.16f, 0.86f);
-            Color goldAccent = HexColor("#FFB703");
-            Color cyanAccent = HexColor("#48CAE4");
+            Color cardBg = new Color(0.06f, 0.16f, 0.19f, 0.88f);          // Cozy Ghibli Deep Forest-Teal Glass
+            Color warmCardBg = new Color(0.07f, 0.19f, 0.22f, 0.93f);      // Warm Briefing Card Glass
+            Color goldAccent = HexColor("#F7CA63");                        // Sunlit Ghibli Gold
+            Color cyanAccent = HexColor("#5DE6DC");                        // Sky Garden Aqua
+            Color ivoryText  = HexColor("#FFFDF5");                        // Warm Ivory Parchment Text
 
             // Top-Left Player Vitals & Stats Panel
-            GameObject vitalsPanel = CreateAnchoredPanel(canvasRoot.transform, "VitalsPanel", new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(18f, -18f), new Vector2(510f, 162f), cardBg, cyanAccent);
+            GameObject vitalsPanel = CreateAnchoredPanel(canvasRoot.transform, "VitalsPanel", new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(18f, -18f), new Vector2(510f, 162f), cardBg, goldAccent);
 
             if (iconHealth != null)
             {
@@ -2329,7 +2341,7 @@ namespace SkyGate.EditorTools
                 hIcon.preserveAspect = true;
             }
 
-            GameObject hpBg = CreateUIImage(vitalsPanel.transform, "HPBar_BG", new Vector2(408f, 32f), new Vector2(18f, 42f), new Color(0.11f, 0.14f, 0.21f, 0.96f));
+            GameObject hpBg = CreateUIImage(vitalsPanel.transform, "HPBar_BG", new Vector2(408f, 32f), new Vector2(18f, 42f), new Color(0.04f, 0.11f, 0.13f, 0.96f));
             Image hpFill = CreateUIImage(hpBg.transform, "HPBar_Fill", new Vector2(404f, 28f), Vector2.zero, HexColor("#57CC68"), hpFillSprite).GetComponent<Image>();
             hpFill.type = Image.Type.Filled;
             hpFill.fillMethod = Image.FillMethod.Horizontal;
@@ -2339,7 +2351,7 @@ namespace SkyGate.EditorTools
             shieldFill.fillMethod = Image.FillMethod.Horizontal;
             shieldFill.fillAmount = 0f;
 
-            TMP_Text hpText = CreateUIText(hpBg.transform, "HPValueText", new Vector2(396f, 28f), Vector2.zero, "HP: 100 / 100", 19f, Color.white);
+            TMP_Text hpText = CreateUIText(hpBg.transform, "HPValueText", new Vector2(396f, 28f), Vector2.zero, "HP: 100 / 100", 19f, ivoryText);
             TMP_Text livesText = CreateUIText(vitalsPanel.transform, "LivesText", new Vector2(450f, 30f), new Vector2(0f, 1f), "LIVES: 3 [***]", 20f, goldAccent);
 
             if (iconDmg != null)
@@ -2348,37 +2360,58 @@ namespace SkyGate.EditorTools
                 dIcon.sprite = iconDmg;
                 dIcon.preserveAspect = true;
             }
-            TMP_Text statsText = CreateUIText(vitalsPanel.transform, "StatsLineText", new Vector2(416f, 30f), new Vector2(16f, -40f), "SPIRITS: 1  |  ATK: 18  |  SPD: 6.5", 18f, new Color(0.90f, 0.94f, 1.0f, 1f));
+            TMP_Text statsText = CreateUIText(vitalsPanel.transform, "StatsLineText", new Vector2(416f, 30f), new Vector2(16f, -40f), "SPIRITS: 1  |  ATK: 18  |  SPD: 6.5", 18f, ivoryText);
 
-            // Top-Center Room Progress Banner (compact width so never overlaps right debug panel at 1280x720)
-            GameObject bannerPanel = CreateAnchoredPanel(canvasRoot.transform, "ObjectiveBannerPanel", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(-30f, -18f), new Vector2(560f, 84f), cardBg, goldAccent);
-            TMP_Text depthText = CreateUIText(bannerPanel.transform, "IslandDepthText", new Vector2(540f, 26f), new Vector2(0f, 16f), "STAGE 1 / 4  (ELEVATION +0.0m)  —  BLOSSOM SKY GARDEN", 15f, cyanAccent);
-            TMP_Text objText = CreateUIText(bannerPanel.transform, "ObjectiveText", new Vector2(540f, 30f), new Vector2(0f, -15f), "ENTER ISLAND ARENA TO BEGIN", 19f, goldAccent);
+            // Top-Center Aesthetic Studio Ghibli Room Progress Banner + Progress Bar + Controls Tip
+            GameObject bannerPanel = CreateAnchoredPanel(canvasRoot.transform, "ObjectiveBannerPanel", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -16f), new Vector2(640f, 114f), cardBg, goldAccent);
+            TMP_Text depthText = CreateUIText(bannerPanel.transform, "IslandDepthText", new Vector2(612f, 24f), new Vector2(0f, 36f), "STAGE 1 / 4  •  BLOSSOM SKY GARDEN", 15f, cyanAccent);
+            TMP_Text objText = CreateUIText(bannerPanel.transform, "ObjectiveText", new Vector2(612f, 30f), new Vector2(0f, 8f), "MASUK KE ARENA PULAU UNTUK MEMULAI!", 18f, goldAccent);
+
+            GameObject objProgBg = CreateUIImage(bannerPanel.transform, "ObjectiveProgress_BG", new Vector2(586f, 10f), new Vector2(0f, -18f), new Color(0.04f, 0.11f, 0.13f, 0.96f));
+            Image objProgFill = CreateUIImage(objProgBg.transform, "ObjectiveProgress_Fill", new Vector2(582f, 6f), Vector2.zero, cyanAccent, hpFillSprite).GetComponent<Image>();
+            objProgFill.type = Image.Type.Filled;
+            objProgFill.fillMethod = Image.FillMethod.Horizontal;
+            objProgFill.fillAmount = 0f;
+
+            TMP_Text miniTip = CreateUIText(bannerPanel.transform, "ControlsMiniHint", new Vector2(612f, 20f), new Vector2(0f, -38f), "[H] Panduan Challenge  •  [WASD] Gerak  •  [Panah] Kamera  •  [LMB] Serang + Burst Spirits", 12f, new Color(0.80f, 0.92f, 0.90f, 0.92f));
+
+            // Aesthetic Studio Ghibli Challenge Briefing Card (Auto-Slides/Fades on Island Entry, Toggle [H])
+            GameObject briefingPanel = CreateAnchoredPanel(canvasRoot.transform, "ChallengeBriefingCard", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -142f), new Vector2(680f, 176f), warmCardBg, goldAccent);
+            CanvasGroup briefingCg = briefingPanel.AddComponent<CanvasGroup>();
+            briefingCg.blocksRaycasts = false;
+            briefingCg.interactable = false;
+
+            Image briefingAccent = CreateUIImage(briefingPanel.transform, "BriefingAccentBar", new Vector2(10f, 148f), new Vector2(-326f, 0f), cyanAccent).GetComponent<Image>();
+            TMP_Text briefingBadge = CreateUIText(briefingPanel.transform, "BriefingBadgeText", new Vector2(620f, 22f), new Vector2(12f, 62f), "STAGE 1 / 4  •  PANDUAN CHALLENGE", 13f, cyanAccent);
+            briefingBadge.alignment = TextAlignmentOptions.Left;
+
+            TMP_Text briefingTitle = CreateUIText(briefingPanel.transform, "BriefingTitleText", new Vector2(620f, 34f), new Vector2(12f, 34f), "SKY SKIRMISH  (2 WAVE SERANGAN)", 22f, ivoryText);
+            briefingTitle.alignment = TextAlignmentOptions.Left;
+
+            TMP_Text briefingBody = CreateUIText(briefingPanel.transform, "BriefingBodyText", new Vector2(620f, 68f), new Vector2(12f, -16f), "• Kalahkan seluruh musuh di arena untuk membuka gerbang MathGate!\n• Serang dengan [Klik Kiri] agar Sky Spirits ikut menembak!", 15f, new Color(0.95f, 0.96f, 0.90f, 0.96f));
+            briefingBody.alignment = TextAlignmentOptions.TopLeft;
+            briefingBody.textWrappingMode = TextWrappingModes.Normal;
+
+            TMP_Text briefingFooter = CreateUIText(briefingPanel.transform, "BriefingFooterText", new Vector2(620f, 20f), new Vector2(12f, -66f), "Tekan [H] kapan saja untuk melihat / menyembunyikan panduan challenge", 12f, goldAccent);
+            briefingFooter.alignment = TextAlignmentOptions.Left;
 
             // Boss Bar Panel (below Top-Center Banner)
-            GameObject bossPanel = CreateAnchoredPanel(canvasRoot.transform, "BossBarPanel", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(-30f, -110f), new Vector2(560f, 74f), new Color(0.18f, 0.06f, 0.09f, 0.92f), HexColor("#E63946"));
-            TMP_Text bossTitle = CreateUIText(bossPanel.transform, "BossTitleText", new Vector2(530f, 24f), new Vector2(0f, 18f), "THE ZEPHYR GUARDIAN", 17f, Color.white);
-            TMP_Text bossPhase = CreateUIText(bossPanel.transform, "BossPhaseText", new Vector2(530f, 20f), new Vector2(0f, -2f), "PHASE I: SKY SANCTUM WARDEN", 13f, goldAccent);
-            GameObject bossHpBg = CreateUIImage(bossPanel.transform, "BossHP_BG", new Vector2(510f, 16f), new Vector2(0f, -21f), new Color(0.14f, 0.07f, 0.09f, 1f));
-            Image bossHpFill = CreateUIImage(bossHpBg.transform, "BossHP_Fill", new Vector2(506f, 12f), Vector2.zero, HexColor("#E63946"), hpFillSprite).GetComponent<Image>();
+            GameObject bossPanel = CreateAnchoredPanel(canvasRoot.transform, "BossBarPanel", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -138f), new Vector2(600f, 74f), new Color(0.18f, 0.06f, 0.09f, 0.92f), HexColor("#E63946"));
+            TMP_Text bossTitle = CreateUIText(bossPanel.transform, "BossTitleText", new Vector2(560f, 24f), new Vector2(0f, 18f), "CELESTIAL ZEPHYR", 17f, ivoryText);
+            TMP_Text bossPhase = CreateUIText(bossPanel.transform, "BossPhaseText", new Vector2(560f, 20f), new Vector2(0f, -2f), "FASE I: PENJAGA PAVILIUN MATAHARI", 13f, goldAccent);
+            GameObject bossHpBg = CreateUIImage(bossPanel.transform, "BossHP_BG", new Vector2(540f, 16f), new Vector2(0f, -21f), new Color(0.14f, 0.07f, 0.09f, 1f));
+            Image bossHpFill = CreateUIImage(bossHpBg.transform, "BossHP_Fill", new Vector2(536f, 12f), Vector2.zero, HexColor("#E63946"), hpFillSprite).GetComponent<Image>();
             bossHpFill.type = Image.Type.Filled;
             bossHpFill.fillMethod = Image.FillMethod.Horizontal;
 
             // Bottom-Center Interaction Prompt
-            GameObject promptPanel = CreateAnchoredPanel(canvasRoot.transform, "InteractionPromptPanel", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 58f), new Vector2(440f, 52f), cardBg, goldAccent);
-            TMP_Text promptText = CreateUIText(promptPanel.transform, "InteractionPromptText", new Vector2(416f, 34f), Vector2.zero, "[E] Interact", 19f, goldAccent);
-
-            // Top-Right AI & DDA Debug Overlay (F1)
-            GameObject debugPanel = CreateAnchoredPanel(canvasRoot.transform, "AIDebugOverlayPanel", new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-18f, -18f), new Vector2(475f, 224f), new Color(0.05f, 0.08f, 0.14f, 0.88f), cyanAccent);
-            TMP_Text debugText = CreateUIText(debugPanel.transform, "DebugContentText", new Vector2(445f, 154f), new Vector2(0f, 22f), "[F1] AI & DDA TELEMETRY OVERLAY", 13f, Color.white);
-            debugText.alignment = TextAlignmentOptions.TopLeft;
-            Button toggleDdaBtn = CreateUIButton(debugPanel.transform, "ToggleDDAButton", new Vector2(210f, 34f), new Vector2(-112f, -84f), "Toggle Static/Adaptive", HexColor("#2D6CDF"));
-            Button newSeedBtn = CreateUIButton(debugPanel.transform, "NewSeedButton", new Vector2(210f, 34f), new Vector2(112f, -84f), "New Random Seed", HexColor("#3EA355"));
+            GameObject promptPanel = CreateAnchoredPanel(canvasRoot.transform, "InteractionPromptPanel", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 58f), new Vector2(460f, 54f), cardBg, goldAccent);
+            TMP_Text promptText = CreateUIText(promptPanel.transform, "InteractionPromptText", new Vector2(436f, 34f), Vector2.zero, "[E] Interact", 19f, goldAccent);
 
             // Center Victory / GameOver Modal Panel
-            GameObject modalPanel = CreateAnchoredPanel(canvasRoot.transform, "ModalPanel", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(720f, 400f), new Color(0.06f, 0.09f, 0.16f, 0.95f), goldAccent);
+            GameObject modalPanel = CreateAnchoredPanel(canvasRoot.transform, "ModalPanel", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(720f, 400f), new Color(0.06f, 0.14f, 0.18f, 0.96f), goldAccent);
             TMP_Text modalTitle = CreateUIText(modalPanel.transform, "ModalTitleText", new Vector2(680f, 48f), new Vector2(0f, 130f), "VICTORY!", 32f, HexColor("#57CC68"));
-            TMP_Text modalSummary = CreateUIText(modalPanel.transform, "ModalSummaryText", new Vector2(660f, 150f), new Vector2(0f, 20f), "Run Summary", 18f, Color.white);
+            TMP_Text modalSummary = CreateUIText(modalPanel.transform, "ModalSummaryText", new Vector2(660f, 150f), new Vector2(0f, 20f), "Run Summary", 18f, ivoryText);
             Button retryBtn = CreateUIButton(modalPanel.transform, "RetrySameSeedBtn", new Vector2(204f, 48f), new Vector2(-218f, -125f), "Retry Same Seed", HexColor("#2D6CDF"));
             Button randBtn = CreateUIButton(modalPanel.transform, "NewRandomSeedBtn", new Vector2(204f, 48f), new Vector2(0f, -125f), "New Random Run", HexColor("#3EA355"));
             Button menuBtn = CreateUIButton(modalPanel.transform, "MainMenuBtn", new Vector2(204f, 48f), new Vector2(218f, -125f), "Main Menu", HexColor("#A47148"));
@@ -2393,6 +2426,14 @@ namespace SkyGate.EditorTools
             hudSo.FindProperty("statsLineText").objectReferenceValue = statsText;
             hudSo.FindProperty("islandDepthText").objectReferenceValue = depthText;
             hudSo.FindProperty("objectiveBannerText").objectReferenceValue = objText;
+            hudSo.FindProperty("objectiveProgressFill").objectReferenceValue = objProgFill;
+            hudSo.FindProperty("briefingCardRoot").objectReferenceValue = briefingPanel;
+            hudSo.FindProperty("briefingCanvasGroup").objectReferenceValue = briefingCg;
+            hudSo.FindProperty("briefingAccentBar").objectReferenceValue = briefingAccent;
+            hudSo.FindProperty("briefingBadgeText").objectReferenceValue = briefingBadge;
+            hudSo.FindProperty("briefingTitleText").objectReferenceValue = briefingTitle;
+            hudSo.FindProperty("briefingBodyText").objectReferenceValue = briefingBody;
+            hudSo.FindProperty("briefingFooterText").objectReferenceValue = briefingFooter;
             hudSo.FindProperty("interactionPromptRoot").objectReferenceValue = promptPanel;
             hudSo.FindProperty("interactionPromptText").objectReferenceValue = promptText;
             hudSo.ApplyModifiedPropertiesWithoutUndo();
@@ -2406,15 +2447,6 @@ namespace SkyGate.EditorTools
             bossSo.FindProperty("bossHpFillBar").objectReferenceValue = bossHpFill;
             bossSo.ApplyModifiedPropertiesWithoutUndo();
 
-            // Wire AIDebugOverlay
-            AIDebugOverlay dbg = canvasRoot.AddComponent<AIDebugOverlay>();
-            SerializedObject dbgSo = new SerializedObject(dbg);
-            dbgSo.FindProperty("debugPanelRoot").objectReferenceValue = debugPanel;
-            dbgSo.FindProperty("debugContentText").objectReferenceValue = debugText;
-            dbgSo.FindProperty("toggleDdaModeButton").objectReferenceValue = toggleDdaBtn;
-            dbgSo.FindProperty("newRandomSeedButton").objectReferenceValue = newSeedBtn;
-            dbgSo.ApplyModifiedPropertiesWithoutUndo();
-
             // Wire ModalController
             ModalController modal = canvasRoot.AddComponent<ModalController>();
             SerializedObject modalSo = new SerializedObject(modal);
@@ -2426,6 +2458,7 @@ namespace SkyGate.EditorTools
             modalSo.FindProperty("mainMenuButton").objectReferenceValue = menuBtn;
             modalSo.ApplyModifiedPropertiesWithoutUndo();
 
+            briefingPanel.SetActive(false);
             bossPanel.SetActive(false);
             promptPanel.SetActive(false);
             modalPanel.SetActive(false);

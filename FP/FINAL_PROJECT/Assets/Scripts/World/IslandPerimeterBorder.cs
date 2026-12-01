@@ -254,7 +254,7 @@ namespace SkyGate.World
 
                 MeshRenderer[] renderers = islandTransform.GetComponentsInChildren<MeshRenderer>(true);
                 if (renderers == null || renderers.Length == 0)
-                    renderers = FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None);
+                    renderers = FindObjectsByType<MeshRenderer>();
 
                 HashSet<Mesh> seenMeshes = new HashSet<Mesh>();
                 for (int i = 0; i < renderers.Length; i++)

@@ -47,3 +47,11 @@ MonoBehaviour:
   crystalGolemArchetype: {fileID: 11400000, guid: b80eda06c008bf34f9efa3253e9f493c, type: 2}
   zephyrGuardianPrefab: {fileID: 695320637068221430, guid: faa0d4234c19c4d40a22a476b7c531a3, type: 3}
   zephyrGuardianArchetype: {fileID: 11400000, guid: 12bbed56ebb267f41b1b817bc93e3e93, type: 2}
+  sakuraLeavesMat: {fileID: 2100000, guid: 57f79c19980ecc44e9780ec275657dc4, type: 2}
+  goldenLeavesMat: {fileID: 2100000, guid: 74c9de834128b2045a69fa5030248472, type: 2}
+  autumnLeavesMat: {fileID: 2100000, guid: c846456e057753f4e81a78b598b569a3, type: 2}
+  emeraldLeavesMat: {fileID: 2100000, guid: 984e4065c83f88f4aabfc8e2bf372176, type: 2}
+  sakuraTwistedMat: {fileID: 2100000, guid: f36250945347f9e44b1876182dbe125d, type: 2}
+  goldenTwistedMat: {fileID: 2100000, guid: 62ad18f9a94f88f4d820e10cd0ebd806, type: 2}
+  autumnTwistedMat: {fileID: 2100000, guid: 544eb49e5ffe26e42a6a20a97df466e5, type: 2}
+  emeraldTwistedMat: {fileID: 2100000, guid: 6ab61fde8c026bc4db628b328fbc49ba, type: 2}

@@ -13,7 +13,8 @@ namespace SkyGate.World
         SunBeaconSanctuary = 2,
         ColossusArena = 3,
         StormSurgeTower = 4,
-        BossSanctum = 5
+        BossSanctum = 5,
+        WindSanctuary = 6
     }
 
     public class IslandNode : MonoBehaviour
@@ -62,6 +63,32 @@ namespace SkyGate.World
         public List<StormCrystal> StormCrystals => stormCrystals;
         public List<HealOrb> HealOrbs => healOrbs;
         public VictoryChest VictoryChest => victoryChest;
+
+        // Runtime references set by IslandContentSpawner so challenges can spawn dynamic waves/reinforcements cleanly
+        public SkyGate.PCG.PCGConfigSO ActivePCGConfig { get; set; }
+        public SkyGate.Core.DifficultyContext ActiveDDAContext { get; set; } = SkyGate.Core.DifficultyContext.Default;
+
+        public EnemyBrain SpawnReinforcementEnemy(GameObject prefab, EnemyArchetypeSO archetype, Vector3 worldPos)
+        {
+            if (prefab == null) return null;
+            Transform parent = GetOrCreateDynamicContentRoot();
+            Vector3 clamped = worldPos;
+            float halfW = arenaSize.x * 0.40f;
+            float halfL = arenaSize.y * 0.40f;
+            clamped.x = Mathf.Clamp(clamped.x, transform.position.x - halfW, transform.position.x + halfW);
+            clamped.z = Mathf.Clamp(clamped.z, transform.position.z - halfL, transform.position.z + halfL);
+            clamped.y = transform.position.y + 0.1f;
+
+            GameObject obj = Instantiate(prefab, clamped, Quaternion.Euler(0f, Random.Range(0f, 360f), 0f), parent);
+            EnemyBrain brain = obj.GetComponent<EnemyBrain>();
+            if (brain != null)
+            {
+                if (archetype != null)
+                    brain.SetupEnemy(archetype, this, ActiveDDAContext);
+                RegisterSpawnedEnemy(brain);
+            }
+            return brain;
+        }
 
         private void Start()
         {

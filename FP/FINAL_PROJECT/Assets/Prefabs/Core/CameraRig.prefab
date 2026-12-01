@@ -158,5 +158,11 @@ MonoBehaviour:
   tacticalPitch: 34
   minPitch: 10
   maxPitch: 65
+  arrowYawSpeed: 125
+  arrowPitchSpeed: 75
+  followPlayerFacing: 0
+  allowMouseOrbit: 0
+  yawFollowSmoothTime: 0.24
+  maxAutoTurnSpeed: 145
   mouseSensitivity: 0.14
   followSmoothTime: 0.06

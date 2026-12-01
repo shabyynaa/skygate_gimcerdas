@@ -358,12 +358,15 @@ namespace SkyGate.UI
         {
             if (isTransitioning) return;
 
-            int parsedSeed = 12345;
+            int parsedSeed = 0;
             if (seedInputField != null && !string.IsNullOrWhiteSpace(seedInputField.text))
             {
                 string raw = seedInputField.text.Trim();
-                if (!int.TryParse(raw, out parsedSeed))
-                    parsedSeed = Mathf.Abs(raw.GetHashCode() % 90000) + 10000;
+                if (raw != "12345")
+                {
+                    if (!int.TryParse(raw, out parsedSeed))
+                        parsedSeed = Mathf.Abs(raw.GetHashCode() % 90000) + 10000;
+                }
             }
 
             GameManager.RequestedSeed = parsedSeed;

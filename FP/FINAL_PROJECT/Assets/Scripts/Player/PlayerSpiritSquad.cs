@@ -19,10 +19,12 @@ namespace SkyGate.Player
         [SerializeField] private float orbitRadius = 1.65f;
         [SerializeField] private float orbitHeight = 1.35f;
         [SerializeField] private float orbitSpeed = 78f;
-        [SerializeField] private float autoFireInterval = 1.20f;
+        [SerializeField] private float autoFireInterval = 2.15f;
         [SerializeField] private float attackRange = 13.5f;
         [SerializeField] private float boltSpeed = 24f;
-        [SerializeField] private float damageScaleOfPlayerATK = 0.42f;
+        [SerializeField] private float passiveDamageScale = 0.22f;
+        [SerializeField] private float activeBurstDamageScale = 0.50f;
+        [SerializeField] private float burstCooldown = 0.28f;
 
         private readonly List<Transform> spiritVisuals = new List<Transform>();
         private readonly List<ActiveSpiritBolt> activeBolts = new List<ActiveSpiritBolt>();
@@ -31,6 +33,7 @@ namespace SkyGate.Player
         private int overflowBonusATK = 0;
         private float orbitAngle;
         private float fireTimer;
+        private float nextBurstTime;
         private PlayerStats stats;
         private HealthComponent health;
         private Material spiritCoreMat;
@@ -236,8 +239,9 @@ namespace SkyGate.Player
             fireTimer -= Time.deltaTime;
             if (fireTimer <= 0f)
             {
-                fireTimer = Mathf.Max(0.45f, autoFireInterval * cdMult);
-                FireSpiritVolley(Mathf.Min(count, 3));
+                // Light passive chip fire (cannot AFK-solo rooms; active LMB swings unleash full Spirit Volley!)
+                fireTimer = Mathf.Max(0.85f, autoFireInterval * cdMult);
+                FireSpiritVolley(1, passiveDamageScale);
             }
 
             UpdateBolts();
@@ -246,10 +250,13 @@ namespace SkyGate.Player
         private void HandlePlayerAttackBurst()
         {
             if (health != null && !health.IsAlive) return;
-            FireSpiritVolley(1);
+            if (Time.time < nextBurstTime) return;
+            nextBurstTime = Time.time + burstCooldown;
+            // Synchronized Burst Volley: ALL active Sky Spirits fire together on every LMB attack!
+            FireSpiritVolley(spiritVisuals.Count, activeBurstDamageScale);
         }
 
-        private void FireSpiritVolley(int maxShots)
+        private void FireSpiritVolley(int maxShots, float dmgScale)
         {
             if (spiritVisuals.Count == 0) return;
 
@@ -276,7 +283,7 @@ namespace SkyGate.Player
                 (a.transform.position - myPos).sqrMagnitude.CompareTo((b.transform.position - myPos).sqrMagnitude));
 
             float baseAtk = (stats != null ? stats.ATK : 18f) + overflowBonusATK;
-            float dmg = Mathf.Max(4f, Mathf.Round(baseAtk * damageScaleOfPlayerATK));
+            float dmg = Mathf.Max(3f, Mathf.Round(baseAtk * dmgScale));
 
             int shots = Mathf.Min(maxShots, spiritVisuals.Count);
             for (int i = 0; i < shots; i++)

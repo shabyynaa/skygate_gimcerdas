@@ -95,15 +95,14 @@ namespace SkyGate.PCG
             // 1. Build Step-Terrace Branching Graph (Depths 0..4)
             BuildIslandGraph(rng);
 
-            // 2. Validate Graph Connectivity via BFS (Depth 0 -> Depth 4 Boss Sanctum)
-            bool reachable = IslandGraphNode.ValidatePathExistsBFS(graphNodes, 0, 7);
+            // 2. Validate Graph Connectivity via BFS (Stage 1 ID 0 -> Stage 4 Boss Sanctum ID 6)
+            bool reachable = IslandGraphNode.ValidatePathExistsBFS(graphNodes, 0, 6);
             if (!reachable)
             {
                 Debug.LogWarning("[BranchingIslandGenerator] BFS detected disconnected graph; repairing edges.");
                 graphNodes[0].nextNodeIds.Add(1);
                 graphNodes[1].nextNodeIds.Add(3);
-                graphNodes[3].nextNodeIds.Add(5);
-                graphNodes[5].nextNodeIds.Add(7);
+                graphNodes[3].nextNodeIds.Add(6);
             }
 
             // 3. Instantiate Island Platforms & RoomControllers
@@ -127,7 +126,12 @@ namespace SkyGate.PCG
                 SpawnBridgesAndGatesForIsland(fromNode, lookup, rng, initialDdaContext.difficultyMultiplier);
             }
 
-            // 5. Build low bush perimeter borders with colliders (leaving bridge/gate openings) & bake NavMesh
+            // 5. Procedurally randomize island foliage/trees + build perimeter borders & bake NavMesh
+            for (int i = 0; i < spawnedIslands.Count; i++)
+            {
+                System.Random decorRng = new System.Random(runSeed + spawnedIslands[i].IslandId * 3571);
+                ProceduralIslandDecorator.RandomizeIslandDecor(spawnedIslands[i], config, decorRng, runSeed);
+            }
             Physics.SyncTransforms();
             for (int i = 0; i < spawnedIslands.Count; i++)
                 EnsurePerimeterBorder(spawnedIslands[i]);
@@ -229,10 +233,22 @@ namespace SkyGate.PCG
                 IslandEncounterType.Skirmish,
                 IslandEncounterType.SunBeaconSanctuary,
                 IslandEncounterType.StormSurgeTower,
-                IslandEncounterType.ColossusArena
+                IslandEncounterType.ColossusArena,
+                IslandEncounterType.WindSanctuary
             };
 
+            // Avoid repeating the exact same Stage 1 challenge back-to-back on consecutive Play runs (while preserving determinism for Retry Same Seed)
+            int lastSeed = PlayerPrefs.GetInt("SkyGate_LastRunSeed", -1);
+            int lastStage0 = PlayerPrefs.GetInt("SkyGate_LastStage0Challenge", -1);
             IslandEncounterType stage0Challenge = challengePool[rng.Next(0, challengePool.Length)];
+            if (runSeed != lastSeed && (int)stage0Challenge == lastStage0)
+            {
+                int idx = System.Array.IndexOf(challengePool, stage0Challenge);
+                int shift = 1 + rng.Next(0, challengePool.Length - 1);
+                stage0Challenge = challengePool[(idx + shift) % challengePool.Length];
+            }
+            PlayerPrefs.SetInt("SkyGate_LastRunSeed", runSeed);
+            PlayerPrefs.SetInt("SkyGate_LastStage0Challenge", (int)stage0Challenge);
 
             foreach (var kv in byDepth)
             {
@@ -305,7 +321,14 @@ namespace SkyGate.PCG
                 RefreshSceneGatesForIsland(island, rng, initialDdaContext.difficultyMultiplier);
             }
 
-            // Build low bush perimeter borders with colliders & bake NavMesh over scene layout
+            // Procedurally randomize island trees, seasonal foliage colors, wildflowers, grass & stones per runSeed!
+            for (int i = 0; i < sceneIslands.Count; i++)
+            {
+                System.Random decorRng = new System.Random(runSeed + sceneIslands[i].IslandId * 3571);
+                ProceduralIslandDecorator.RandomizeIslandDecor(sceneIslands[i], config, decorRng, runSeed);
+            }
+
+            // Build low bush perimeter borders with colliders & bake NavMesh over randomized trees/obstacles
             Physics.SyncTransforms();
             for (int i = 0; i < sceneIslands.Count; i++)
                 EnsurePerimeterBorder(sceneIslands[i]);
@@ -364,7 +387,8 @@ namespace SkyGate.PCG
                 IslandEncounterType.Skirmish,
                 IslandEncounterType.SunBeaconSanctuary,
                 IslandEncounterType.ColossusArena,
-                IslandEncounterType.StormSurgeTower
+                IslandEncounterType.StormSurgeTower,
+                IslandEncounterType.WindSanctuary
             };
 
             IslandEncounterType d0Type = midPool[rng.Next(0, midPool.Length)];
@@ -563,6 +587,8 @@ namespace SkyGate.PCG
                     return zoneObj.AddComponent<ColossusChallenge>();
                 case IslandEncounterType.StormSurgeTower:
                     return zoneObj.AddComponent<StormSurgeChallenge>();
+                case IslandEncounterType.WindSanctuary:
+                    return zoneObj.AddComponent<WindSanctuaryChallenge>();
                 case IslandEncounterType.BossSanctum:
                     return zoneObj.AddComponent<BossChallenge>();
                 default:

@@ -34,6 +34,9 @@ namespace SkyGate.PCG
         {
             if (island == null || config == null) return;
 
+            island.ActivePCGConfig = config;
+            island.ActiveDDAContext = ddaContext;
+
             Transform dynamicParent = island.GetOrCreateDynamicContentRoot();
             Vector3 center = island.transform.position;
             Vector3 entrancePos = island.EntranceSpawnPoint != null
@@ -258,6 +261,22 @@ namespace SkyGate.PCG
                     break;
                 }
 
+                case IslandEncounterType.WindSanctuary:
+                {
+                    int total = rng.Next(3, 5);
+                    if (island.Depth >= 2 || ddaContext.difficultyMultiplier >= 1.05f)
+                        total = Mathf.Min(5, total + 1);
+
+                    for (int i = 0; i < total; i++)
+                    {
+                        double roll = rng.NextDouble();
+                        GameObject prefab = roll < 0.40 ? config.breezeImpPrefab : (roll < 0.78 ? config.skySpritePrefab : config.duskWispPrefab);
+                        EnemyArchetypeSO arch = roll < 0.40 ? config.breezeImpArchetype : (roll < 0.78 ? config.skySpriteArchetype : config.duskWispArchetype);
+                        SpawnSingleEnemy(island, prefab, arch, rng, ddaContext, center, entrancePos, config, placedEnemies, i, enemyParent);
+                    }
+                    break;
+                }
+
                 case IslandEncounterType.BossSanctum:
                 {
                     Vector3 bossPos = center + new Vector3(0f, 0f, island.ArenaSize.y * 0.14f);
@@ -272,7 +291,9 @@ namespace SkyGate.PCG
                             BossPhaseBehavior bossPhase = bossObj.GetComponent<BossPhaseBehavior>();
                             if (bossPhase != null)
                             {
-                                bossPhase.SetMinionTemplate(config.breezeImpPrefab, config.breezeImpArchetype);
+                                bossPhase.SetMinionTemplate(config.skySpritePrefab != null ? config.skySpritePrefab : config.breezeImpPrefab,
+                                                            config.skySpriteArchetype != null ? config.skySpriteArchetype : config.breezeImpArchetype);
+                                bossPhase.SetStormCrystalTemplate(config.stormCrystalPrefab);
                             }
                             island.RegisterSpawnedEnemy(bossBrain);
                         }

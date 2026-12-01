@@ -17,6 +17,7 @@ namespace SkyGate.EnemyAI.Behaviors
         [SerializeField] private float aoeWaveWindup = 0.90f;
         [SerializeField] private GameObject minionPrefab;
         [SerializeField] private EnemyArchetypeSO minionArchetype;
+        [SerializeField] private GameObject stormCrystalPrefab;
 
         private EnemyBrain brain;
         private Renderer[] renderers;
@@ -47,6 +48,11 @@ namespace SkyGate.EnemyAI.Behaviors
         {
             minionPrefab = prefab;
             minionArchetype = arch;
+        }
+
+        public void SetStormCrystalTemplate(GameObject crystalPrefab)
+        {
+            stormCrystalPrefab = crystalPrefab;
         }
 
         public void ResetState()
@@ -100,22 +106,45 @@ namespace SkyGate.EnemyAI.Behaviors
 
             GameEvents.RaiseCameraShake(0.22f, 0.35f);
 
-            // Summon 2 Breeze Imps once at Phase 2 start (GDD Section 6.2)
-            if (!summonedPhase2Adds && minionPrefab != null)
+            // Summon 2 Flying Gale Birds + 2 Active Storm Crystals at Phase 2 (Tempest Awakening!)
+            if (!summonedPhase2Adds)
             {
                 summonedPhase2Adds = true;
-                for (int i = 0; i < 2; i++)
+                Transform dynParent = brain.ParentIsland != null ? brain.ParentIsland.GetOrCreateDynamicContentRoot() : null;
+
+                if (minionPrefab != null)
                 {
-                    Vector3 offset = (i == 0 ? Vector3.left : Vector3.right) * 3.2f;
-                    Vector3 spawnPos = brain.Motor.ClampPositionToRoom(transform.position + offset);
-                    GameObject addObj = Instantiate(minionPrefab, spawnPos, Quaternion.identity);
-                    EnemyBrain addBrain = addObj.GetComponent<EnemyBrain>();
-                    if (addBrain != null)
+                    for (int i = 0; i < 2; i++)
                     {
-                        if (minionArchetype != null)
-                            addBrain.SetupEnemy(minionArchetype, brain.ParentIsland, DifficultyContext.Default);
-                        if (brain.ParentIsland != null)
-                            brain.ParentIsland.RegisterSpawnedEnemy(addBrain);
+                        Vector3 offset = (i == 0 ? Vector3.left : Vector3.right) * 4.5f;
+                        Vector3 spawnPos = brain.Motor.ClampPositionToRoom(transform.position + offset);
+                        GameObject addObj = Instantiate(minionPrefab, spawnPos, Quaternion.identity, dynParent);
+                        EnemyBrain addBrain = addObj.GetComponent<EnemyBrain>();
+                        if (addBrain != null)
+                        {
+                            if (minionArchetype != null)
+                                addBrain.SetupEnemy(minionArchetype, brain.ParentIsland, brain.ParentIsland != null ? brain.ParentIsland.ActiveDDAContext : DifficultyContext.Default);
+                            if (brain.ParentIsland != null)
+                                brain.ParentIsland.RegisterSpawnedEnemy(addBrain);
+                        }
+                    }
+                }
+
+                if (stormCrystalPrefab != null && brain.ParentIsland != null)
+                {
+                    GameObject playerObj = GameObject.FindGameObjectWithTag("Player");
+                    Transform playerTr = playerObj != null ? playerObj.transform : null;
+                    Vector3 center = brain.ParentIsland.transform.position;
+                    Vector3[] crystalSpots = { center + new Vector3(-9.5f, 0f, 3.5f), center + new Vector3(9.5f, 0f, 3.5f) };
+                    for (int c = 0; c < crystalSpots.Length; c++)
+                    {
+                        GameObject cryObj = Instantiate(stormCrystalPrefab, crystalSpots[c], Quaternion.identity, dynParent);
+                        var sc = cryObj.GetComponent<SkyGate.World.Interactables.StormCrystal>();
+                        if (sc != null)
+                        {
+                            brain.ParentIsland.RegisterStormCrystal(sc);
+                            sc.SetRoomActive(true, playerTr);
+                        }
                     }
                 }
             }

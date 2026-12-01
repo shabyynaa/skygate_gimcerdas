@@ -16,7 +16,7 @@ namespace SkyGate.Core
 
         [Header("Run Configuration")]
         [SerializeField] private int defaultSeed = 12345;
-        [SerializeField] private bool startWithRandomSeed = false;
+        [SerializeField] private bool startWithRandomSeed = true;
         [SerializeField] private bool adaptiveMode = true;
         [SerializeField] private bool autoGenerateOnStart = true;
 
@@ -74,13 +74,13 @@ namespace SkyGate.Core
 
             if (UseRequestedConfig)
             {
-                seedToUse = RequestedSeed != 0 ? RequestedSeed : Random.Range(10000, 99999);
+                seedToUse = RequestedSeed != 0 ? RequestedSeed : GenerateFreshRandomSeed();
                 adaptiveToUse = RequestedAdaptiveMode;
                 UseRequestedConfig = false;
             }
             else if (startWithRandomSeed)
             {
-                seedToUse = Random.Range(10000, 99999);
+                seedToUse = GenerateFreshRandomSeed();
             }
             else
             {
@@ -88,6 +88,12 @@ namespace SkyGate.Core
             }
 
             StartRun(seedToUse, adaptiveToUse);
+        }
+
+        private static int GenerateFreshRandomSeed()
+        {
+            int raw = System.Guid.NewGuid().GetHashCode() ^ System.Environment.TickCount;
+            return 10000 + (Mathf.Abs(raw) % 899999);
         }
 
         public void StartRun(int seed, bool enableAdaptiveDDA)

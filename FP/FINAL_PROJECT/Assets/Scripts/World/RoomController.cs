@@ -122,7 +122,10 @@ namespace SkyGate.World
                 }
             }
 
-            GameEvents.RaiseObjectiveProgressUpdated("ISLAND CLEARED - CHOOSE EXIT GATE", 1, 1);
+            string clearMsg = (islandNode != null && islandNode.EncounterType == IslandEncounterType.BossSanctum)
+                ? "BOSS KALAH! BUKA PETI KEMENANGAN [E]!"
+                : "PULAU SELESAI! JALAN MENEMBUS SALAH SATU PORTAL MATHGATE DI DEPAN!";
+            GameEvents.RaiseObjectiveProgressUpdated(clearMsg, 1, 1);
             GameEvents.RaiseRoomCleared(islandNode, clearTime);
         }
 

@@ -352,7 +352,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SkyGate.Core.GameManager
   defaultSeed: 12345
-  startWithRandomSeed: 0
+  startWithRandomSeed: 1
   adaptiveMode: 1
   autoGenerateOnStart: 1
   islandGenerator: {fileID: 7857769750074487202}

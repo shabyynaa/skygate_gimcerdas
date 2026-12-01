@@ -3129,10 +3129,12 @@ MonoBehaviour:
   orbitRadius: 1.65
   orbitHeight: 1.35
   orbitSpeed: 78
-  autoFireInterval: 1.2
+  autoFireInterval: 2.15
   attackRange: 13.5
   boltSpeed: 24
-  damageScaleOfPlayerATK: 0.42
+  passiveDamageScale: 0.22
+  activeBurstDamageScale: 0.5
+  burstCooldown: 0.28
 --- !u!114 &4903118504699837881
 MonoBehaviour:
   m_ObjectHideFlags: 0

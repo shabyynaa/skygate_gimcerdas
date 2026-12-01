@@ -51,5 +51,15 @@ namespace SkyGate.PCG
 
         public GameObject zephyrGuardianPrefab;
         public EnemyArchetypeSO zephyrGuardianArchetype;
+
+        [Header("Procedural Island Seasonal Foliage Palettes")]
+        public Material sakuraLeavesMat;
+        public Material goldenLeavesMat;
+        public Material autumnLeavesMat;
+        public Material emeraldLeavesMat;
+        public Material sakuraTwistedMat;
+        public Material goldenTwistedMat;
+        public Material autumnTwistedMat;
+        public Material emeraldTwistedMat;
     }
 }
