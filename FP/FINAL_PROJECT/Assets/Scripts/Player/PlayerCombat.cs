@@ -37,6 +37,13 @@ namespace SkyGate.Player
         private readonly Collider[] hitBuffer = new Collider[24];
         private readonly HashSet<GameObject> damagedTargetsThisSwing = new HashSet<GameObject>();
 
+        public void SetActiveAnimator(Animator newAnimator)
+        {
+            animator = newAnimator;
+            if (animator != null)
+                animator.applyRootMotion = false;
+        }
+
         private void Awake()
         {
             stats = GetComponent<PlayerStats>();

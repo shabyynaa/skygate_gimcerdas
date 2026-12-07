@@ -52,6 +52,17 @@ namespace SkyGate.Player
         public bool IsDodging => isDodging;
         public Animator CharacterAnimator => animator;
 
+        public void SetActiveAnimator(Animator newAnimator)
+        {
+            animator = newAnimator;
+            if (animator != null)
+            {
+                animator.applyRootMotion = false;
+                if (health != null)
+                    animator.SetBool(HashIsDead, !health.IsAlive);
+            }
+        }
+
         private void Awake()
         {
             controller = GetComponent<CharacterController>();
@@ -138,7 +149,18 @@ namespace SkyGate.Player
                 if (inputDir.sqrMagnitude >= 0.01f)
                 {
                     float camYaw = cameraTransform != null ? cameraTransform.eulerAngles.y : 0f;
-                    float targetAngle = Mathf.Atan2(inputDir.x, inputDir.z) * Mathf.Rad2Deg + camYaw;
+                    // Gentle, natural turn lean when steering with A/D (synced with ThirdPersonCamera's steady steerTurnSpeed)
+                    float targetAngle;
+                    if (moveInput.y >= -0.2f)
+                    {
+                        float leanAngle = moveInput.x * (moveInput.y > 0.1f ? 26f : 42f);
+                        targetAngle = camYaw + leanAngle;
+                    }
+                    else
+                    {
+                        targetAngle = Mathf.Atan2(inputDir.x, inputDir.z) * Mathf.Rad2Deg + camYaw;
+                    }
+
                     float smoothAngle = Mathf.SmoothDampAngle(transform.eulerAngles.y, targetAngle, ref currentYawVelocity, rotationSmoothTime);
                     transform.rotation = Quaternion.Euler(0f, smoothAngle, 0f);
 

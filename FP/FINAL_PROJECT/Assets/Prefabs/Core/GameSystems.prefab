@@ -23,6 +23,8 @@ GameObject:
   - component: {fileID: 861695207579956171}
   - component: {fileID: 6829812146970477932}
   - component: {fileID: 1684201249299853015}
+  - component: {fileID: 2830770742946801288}
+  - component: {fileID: 4083930810802582450}
   m_Layer: 0
   m_Name: GameSystems
   m_TagString: Untagged
@@ -332,13 +334,19 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d8b502c7227c6a44b9c9de8f8875da76, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SkyGate.Audio.AudioManager
-  sfxSwing: {fileID: 8300000, guid: c60a796a149f9b245b9d566cf174af08, type: 3}
+  bgmExploration: {fileID: 8300000, guid: 118304e1e48daa84b87c75d633e4ac3c, type: 3}
+  bgmBoss: {fileID: 8300000, guid: 47b688fd8194f7d498058785d69104fc, type: 3}
+  bgmVolume: 0.42
+  bgmCrossfadeSeconds: 1.6
+  sfxSwing: {fileID: 8300000, guid: b64b47c0e319e244fb7dd5f9ca49b531, type: 3}
   sfxHitImpact: {fileID: 0}
   sfxHeavyImpact: {fileID: 0}
-  sfxDodge: {fileID: 8300000, guid: 40568418cd3788e488c313823a4de33d, type: 3}
+  sfxDodge: {fileID: 8300000, guid: f3e18c3f4b5737244855254489cac51e, type: 3}
   sfxGateChoose: {fileID: 8300000, guid: d7506a428110e954f91827af54299b7b, type: 3}
-  sfxRoomClear: {fileID: 8300000, guid: 45f22507dc609074da3a059d283aea7d, type: 3}
+  sfxRoomClear: {fileID: 8300000, guid: 9e4156d449b95da4b862fdfb954ac477, type: 3}
   sfxPlayerHurt: {fileID: 0}
+  sfxEnemyDefeat: {fileID: 8300000, guid: 42bb5334145a4184299853c38cbb79f2, type: 3}
+  sfxVictory: {fileID: 8300000, guid: 07ea18104c78b4d4d8da59733b2fa34d, type: 3}
 --- !u!114 &1684201249299853015
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -362,3 +370,29 @@ MonoBehaviour:
   playerInstance: {fileID: 0}
   playerPrefab: {fileID: 8568683074644467569, guid: 80cb845b5a6aaed45b0e249f7350bbd2, type: 3}
   mainCameraRig: {fileID: 0}
+--- !u!114 &2830770742946801288
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 306384689572473916}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f0e400316ac984148a9b7a49057f20a6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SkyGate.VFX.GhibliVFXManager
+  enableAmbientParticles: 1
+  enableFootstepPuffs: 1
+--- !u!114 &4083930810802582450
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 306384689572473916}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b3d9a34a813ae6e46a8b7841150530a6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SkyGate.VFX.ObjectiveMarkerSystem

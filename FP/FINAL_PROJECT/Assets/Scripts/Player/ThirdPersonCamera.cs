@@ -14,21 +14,22 @@ namespace SkyGate.Player
         [SerializeField] private float tacticalPitch = 34f;
         [SerializeField] private float minPitch = 10f;
         [SerializeField] private float maxPitch = 65f;
-        [Header("Camera Controls (Arrow Keys = Orbit, WASD = Move)")]
-        [SerializeField] private float arrowYawSpeed = 125f;
-        [SerializeField] private float arrowPitchSpeed = 75f;
-        [SerializeField] private bool followPlayerFacing = false;
+        [Header("Camera Controls (Cozy Synchronized Steering)")]
+        [SerializeField] private float steerTurnSpeed = 80f;
+        [SerializeField] private float arrowYawSpeed = 75f;
+        [SerializeField] private float arrowPitchSpeed = 48f;
+        [SerializeField] private bool followPlayerSteering = true;
         [SerializeField] private bool allowMouseOrbit = false;
-        [SerializeField] private float yawFollowSmoothTime = 0.24f;
-        [SerializeField] private float maxAutoTurnSpeed = 145f;
-        [SerializeField] private float mouseSensitivity = 0.14f;
-        [SerializeField] private float followSmoothTime = 0.06f;
+        [SerializeField] private float mouseSensitivity = 0.12f;
+        [SerializeField] private float followSmoothTime = 0.04f;
 
         private float yaw;
-        private float yawVelocity;
         private float pitch;
+        private float currentDist;
+        private float distVelocity;
+        private float pitchVelocity;
+        private float manualPitchCooldown;
         private bool isTacticalView;
-        private Vector3 smoothVelocity;
         private Vector3 currentAnchorPos;
 
         private float shakeTimer;
@@ -46,6 +47,7 @@ namespace SkyGate.Player
 
             yaw = target != null ? target.eulerAngles.y : 0f;
             pitch = defaultPitch;
+            currentDist = defaultDistance;
             if (target != null)
             {
                 yaw = target.eulerAngles.y;
@@ -79,7 +81,6 @@ namespace SkyGate.Player
             if (target != null)
             {
                 yaw = target.eulerAngles.y;
-                yawVelocity = 0f;
                 currentAnchorPos = target.position + Quaternion.Euler(0f, yaw, 0f) * lookOffset;
             }
         }
@@ -87,7 +88,6 @@ namespace SkyGate.Player
         private void ToggleViewMode()
         {
             isTacticalView = !isTacticalView;
-            pitch = isTacticalView ? tacticalPitch : defaultPitch;
         }
 
         private void TriggerShake(float amplitude, float duration)
@@ -101,45 +101,67 @@ namespace SkyGate.Player
             if (target == null) return;
 
             bool gameplayActive = GameInputReader.Instance != null && GameInputReader.Instance.IsGameplayEnabled;
+            bool manualPitching = false;
 
             if (gameplayActive)
             {
-                // Arrow keys smoothly rotate camera independently while player stays still unless WASD is pressed
+                // Steady, non-dizzy steering: A/D turns camera smoothly in sync with player (zero lag, zero spin loop)
+                if (followPlayerSteering)
+                {
+                    Vector2 moveInput = GameInputReader.Instance.MoveInput;
+                    if (Mathf.Abs(moveInput.x) > 0.05f && moveInput.y >= -0.45f)
+                    {
+                        yaw += moveInput.x * steerTurnSpeed * Time.deltaTime;
+                    }
+                }
+
+                // Optional Arrow Keys for gentle manual look-around
                 Vector2 camKey = GameInputReader.Instance.CameraKeyInput;
                 if (camKey.sqrMagnitude > 0.001f)
                 {
                     yaw += camKey.x * arrowYawSpeed * Time.deltaTime;
-                    pitch = Mathf.Clamp(pitch - camKey.y * arrowPitchSpeed * Time.deltaTime, minPitch, maxPitch);
+                    if (Mathf.Abs(camKey.y) > 0.01f)
+                    {
+                        pitch = Mathf.Clamp(pitch - camKey.y * arrowPitchSpeed * Time.deltaTime, minPitch, maxPitch);
+                        manualPitchCooldown = 1.5f;
+                        manualPitching = true;
+                    }
                 }
 
                 if (allowMouseOrbit)
                 {
                     Vector2 look = GameInputReader.Instance.LookInput;
-                    yaw += look.x * mouseSensitivity;
-                    pitch = Mathf.Clamp(pitch - look.y * mouseSensitivity, minPitch, maxPitch);
+                    if (look.sqrMagnitude > 0.0001f)
+                    {
+                        yaw += look.x * mouseSensitivity;
+                        pitch = Mathf.Clamp(pitch - look.y * mouseSensitivity, minPitch, maxPitch);
+                        manualPitchCooldown = 1.5f;
+                        manualPitching = true;
+                    }
                 }
             }
 
-            if (followPlayerFacing)
+            if (manualPitchCooldown > 0f && !manualPitching)
             {
-                Vector2 moveInput = gameplayActive ? GameInputReader.Instance.MoveInput : Vector2.zero;
-                // Avoid dizzy 180-flip loop while holding pure backward (S alone); align smoothly on release or any turn
-                bool backingStraightUp = moveInput.y < -0.5f && Mathf.Abs(moveInput.x) < 0.2f;
-                if (!backingStraightUp)
-                {
-                    float targetYaw = target.eulerAngles.y;
-                    yaw = Mathf.SmoothDampAngle(yaw, targetYaw, ref yawVelocity, yawFollowSmoothTime, maxAutoTurnSpeed, Time.deltaTime);
-                }
+                manualPitchCooldown -= Time.deltaTime;
             }
 
-            float activeDist = isTacticalView ? tacticalDistance : defaultDistance;
+            float targetDist = isTacticalView ? tacticalDistance : defaultDistance;
+            float targetPitch = isTacticalView ? tacticalPitch : defaultPitch;
+            currentDist = Mathf.SmoothDamp(currentDist, targetDist, ref distVelocity, 0.18f);
+            if (!manualPitching && manualPitchCooldown <= 0f)
+            {
+                pitch = Mathf.SmoothDamp(pitch, targetPitch, ref pitchVelocity, 0.22f);
+            }
+
             Quaternion orbitRot = Quaternion.Euler(pitch, yaw, 0f);
             Vector3 rotatedOffset = Quaternion.Euler(0f, yaw, 0f) * lookOffset;
 
             Vector3 desiredAnchor = target.position + rotatedOffset;
-            currentAnchorPos = Vector3.SmoothDamp(currentAnchorPos, desiredAnchor, ref smoothVelocity, followSmoothTime);
+            float posRate = 1f / Mathf.Max(0.01f, followSmoothTime);
+            currentAnchorPos = Vector3.Lerp(currentAnchorPos, desiredAnchor, 1f - Mathf.Exp(-posRate * Time.deltaTime));
 
-            Vector3 desiredCamPos = currentAnchorPos - (orbitRot * Vector3.forward * activeDist);
+            Vector3 desiredCamPos = currentAnchorPos - (orbitRot * Vector3.forward * currentDist);
 
             if (shakeTimer > 0f)
             {
